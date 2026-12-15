@@ -6,6 +6,8 @@ can now build what took paid Claude and Gemini subscriptions in January 2026.
 
 **Try them:** https://toontalk.github.io/chatgpt-free-agentic-test/
 
+**Read the report:** [Vibe coding with free ChatGPT](https://toontalk.github.io/chatgpt-free-agentic-test/report.html)
+
 You need your own Gemini API key. A free key works with the models marked "free tier".
 
 ## Files

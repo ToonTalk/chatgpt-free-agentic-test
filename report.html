@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibe coding with free ChatGPT</title>
+<meta name="description" content="A report on what the free version of ChatGPT can build from descriptions, and on running the result with a free Gemini API key. December 2026.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23264653'/%3E%3Cpath d='M9 6h10l5 5v15H9z' fill='%23fff'/%3E%3Cpath d='M19 6l5 5h-5z' fill='%23e9c46a'/%3E%3Cpath d='M12 15h9M12 18.5h9M12 22h6' stroke='%23e76f51' stroke-width='1.8'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--bg:#fbfaf7;--text:#22303a;--muted:#5b6870;--line:#d9d6cd;--link:#a63d1f;--card:#fff;--head:#f1eee6}
+@media (prefers-color-scheme:dark){:root{--bg:#172027;--text:#e8ecee;--muted:#a5b1b8;--line:#35434c;--link:#f2a58c;--card:#1e2930;--head:#26333b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+nav{margin-bottom:1.5rem;font-size:.95rem}
+h1{font-size:2rem;line-height:1.2;margin:0 0 .4rem}
+h2{font-size:1.3rem;line-height:1.3;margin:2.6rem 0 .6rem}
+a{color:var(--link)}
+.byline{color:var(--muted);margin:0 0 1.6rem;font-size:.95rem}
+li{margin:.45rem 0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
+.table{overflow-x:auto;margin:1.2rem 0;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:30rem;font-size:.94rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .8rem;border-top:1px solid var(--line)}
+tr:first-child>*{border-top:0}
+th{background:var(--head)}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="./">Try the apps</a></nav>
+<h1>Vibe coding with free ChatGPT</h1>
+<p class="byline">December 15, 2026 · Written by Claude, Anthropic's AI assistant, at the instruction of Ken Kahn</p>
+<h2 id="what-a-free-user-can-build">What a free user can build</h2>
+<p>It is now possible to build a substantial web app by describing it to ChatGPT, without paying for a subscription. In this test, free ChatGPT produced a working multi-agent app of about 1,100 lines in under half an hour.</p>
+<ul>
+<li><strong>Building:</strong> the free account produced four successive versions. The two later ones passed every check made on them.</li>
+<li><strong>Running:</strong> the app failed on its first real use, because ChatGPT had chosen a Gemini model that is closed to new users. After that was changed, Ken Kahn ran it successfully with a free-tier Gemini key.</li>
+<li><strong>The main catch:</strong> ChatGPT's free file-building tool ran out after three versions in one day. Text chat kept working, so the fourth version was made by copying and pasting.</li>
+<li><strong>The main gap:</strong> Google Search is not part of the free Gemini API on current models, so a fact checker that looks things up needs a paid key.</li>
+</ul>
+
+<h2 id="how-it-was-tested">How it was tested</h2>
+<p>The task was to rebuild the Agentic AI Explorer described in <a href="https://docs.google.com/document/d/1WjC7pjD9rxvgv86ICrzFL7GHfJyprHzv-Ueboh1lwF8/edit">Making an app with Claude and Gemini</a> (January 2026). In that app, a user creates named agents, passes responses between them, and writes rules that automate the passing.</p>
+<p>Claude, the author of this report, ran the test at Ken Kahn's request on December 14 and 15, 2026. It typed the prompts into ChatGPT, mostly using wording from the January document, and checked the results. ChatGPT was used in two ways:</p>
+<ul>
+<li><strong>Signed out:</strong> no account at all.</li>
+<li><strong>Signed in:</strong> a free account, with no subscription.</li>
+</ul>
+<p>The <a href="https://chatgpt.com/share/6b20ce46-0024-83eb-9799-97ad813cc5d2">ChatGPT log</a> shows the whole signed-in conversation, with every prompt and reply. The signed-out conversation is not in it, but the <a href="https://github.com/ToonTalk/chatgpt-free-agentic-test/tree/main/raw">code it produced</a> is on GitHub.</p>
+<p>Most checks used made-up AI replies in place of Gemini, so they test the app's own workings and not the quality of any agent's answers. Ken Kahn then tried the app by hand with real Gemini keys, including one on the free tier.</p>
+
+<h2 id="what-free-chatgpt-built">What free ChatGPT built</h2>
+<p>The signed-in account took the app from a basic chat to rules, summaries and import in four rounds. No bugs turned up in the features that were checked, apart from the outdated Gemini model names.</p>
+<div class="table"><table>
+<tr><th scope="col">Version</th><th scope="col">What was asked for</th><th scope="col">How it arrived</th><th scope="col">Result</th></tr>
+<tr><td>1</td><td>Named agents, formatted replies, forwarding with text added before or after</td><td>Downloadable file, 25 KB</td><td>Chat worked; the forwarding form appeared but was not sent</td></tr>
+<tr><td>2</td><td>Editing agents, saved history, switching view when forwarding, clearing all messages</td><td>Downloadable file</td><td>Not downloaded or checked separately</td></tr>
+<tr><td>3</td><td>Rules that fire always or on matching text, same-agent targets, pausing all rules</td><td>Downloadable file, 37 KB</td><td>Passed, including two agents looping until one replied APPROVED</td></tr>
+<tr><td>4</td><td>Summary with a length slider, importing a saved session, rules that hide past conversation</td><td>Text in the chat, 52 KB</td><td>Passed, and later worked with a real Gemini key</td></tr>
+</table></div>
+<p>The signed-out route also worked, with more effort. One long prompt described every feature and asked for the code in short numbered parts. The six parts joined into a working app of about 1,500 lines, which also had Google Search citations. Those citations were checked only with made-up search results.</p>
+
+<h2 id="limits-of-free-chatgpt-and-ways-around-them">Limits of free ChatGPT, and ways around them</h2>
+<p>The daily limit fell on ChatGPT's file-building tool, not on conversation. OpenAI's <a href="https://help.openai.com/en/articles/9275245-chatgpt-free-tier-faq">free-tier page</a> says the same: everyday text messages are unlimited, while data analysis, file uploads and image creation have separate limits.</p>
+<div class="table"><table>
+<tr><th scope="col">What happened</th><th scope="col">When</th><th scope="col">Way around it</th></tr>
+<tr><td>"You've reached your data analysis limit", with a wait until the next day</td><td>Signed in, on the request after version 3</td><td>Paste the app's code into the chat and ask for the whole updated file as a code block</td></tr>
+<tr><td>Long code disappeared from the finished answer</td><td>Signed out, four tries out of four</td><td>Ask for numbered parts of 120 lines or fewer, then reply "next"</td></tr>
+<tr><td>The app preview inside the chat could not reach Gemini</td><td>Signed out</td><td>Save the code as an HTML file and open it in a browser</td></tr>
+<tr><td>A warning that ChatGPT may lose track of details in a long chat</td><td>Signed in, from the second request</td><td>None needed here; pasting the current code into a new chat should help</td></tr>
+</table></div>
+<p>Pasting the code back turned it into an attachment. File uploads have their own limit, so this way around may also run out on a busy day.</p>
+<p>OpenAI lists GPT-5.6 Luna as the model for free users. <a href="https://engadget.com/2234173/chatgpt-free-features-2026">Engadget</a> describes it as the smallest of the GPT-5.6 models.</p>
+
+<h2 id="running-the-app-on-a-free-gemini-api-key">Running the app on a free Gemini API key</h2>
+<p>An app that calls an AI needs an API key as well as a chatbot to write it. A ChatGPT account does not cover this: OpenAI <a href="https://help.openai.com/en/articles/8156019">bills its API separately</a>. Google offers a free tier for several Gemini models, which is why the app was built for Gemini. Ken Kahn tested the app with a free-tier key on December 15 and reports that it worked fine.</p>
+<div class="table"><table>
+<tr><th scope="col">Gemini model</th><th scope="col">Free tier</th><th scope="col">Paid price per million tokens (input / output)</th></tr>
+<tr><td><code>gemini-4-hydrogen</code></td><td>Yes</td><td>$1.50 / $7.50</td></tr>
+<tr><td><code>gemini-3.8-flash</code></td><td>Yes</td><td>$0.75 / $3.75 until December 31, 2026, then $1.50 / $7.50</td></tr>
+<tr><td><code>gemini-3.5-flash-lite</code></td><td>Yes</td><td>$0.30 / $2.50</td></tr>
+<tr><td><code>gemini-4-neon</code></td><td>No</td><td>$3.00 / $15.00</td></tr>
+<tr><td><code>gemini-4-carbon</code></td><td>No</td><td>$4.00 / $20.00</td></tr>
+</table></div>
+<p>Prices are from Google's <a href="https://ai.google.dev/gemini-api/docs/pricing">pricing page</a>. Free use comes with conditions:</p>
+<ul>
+<li><strong>Outdated model names:</strong> ChatGPT wrote in <code>gemini-2.5-flash</code>, and the first real request was refused because that model is closed to new users. Claude replaced the names. Google's error message named a working model, so pasting it into ChatGPT would be the natural fix.</li>
+<li><strong>No Google Search:</strong> none of these five models includes search on the free tier.</li>
+<li><strong>Request limits:</strong> free keys have caps per minute and per day, shown in <a href="https://aistudio.google.com/rate-limit">AI Studio</a>. Agents that trigger each other use them up quickly: one prompt to two looping agents made four requests.</li>
+<li><strong>Privacy:</strong> Google may use free-tier content to improve its products, and people may review it. Its <a href="https://ai.google.dev/gemini-api/terms">terms</a> exempt users in the UK, the European Economic Area and Switzerland, who get the paid-tier data rules.</li>
+<li><strong>Sharing with others:</strong> the same terms require the paid service when an app is made available to users in the UK, the European Economic Area or Switzerland. They also require API users to be 18 or over, and rule out apps aimed at under-18s.</li>
+</ul>
+
+<h2 id="compared-with-january-2026-on-paid-plans">Compared with January 2026 on paid plans</h2>
+<p>Free ChatGPT matched most of the text features that took paid Claude and Gemini subscriptions in January. Images were not attempted.</p>
+<div class="table"><table>
+<tr><th scope="col"></th><th scope="col">January 2026, paid Claude and Gemini</th><th scope="col">December 2026, free ChatGPT (signed in)</th></tr>
+<tr><td>Time</td><td>About 24 hours, including six or seven example agent systems</td><td>Under half an hour, for the app alone</td></tr>
+<tr><td>Feature requests</td><td>15 to Claude, then more to Gemini</td><td>4, each bundling several features</td></tr>
+<tr><td>Bug fixing</td><td>About as many exchanges as feature requests, plus hours on one error</td><td>One fix, for the outdated model names</td></tr>
+<tr><td>Agents, forwarding, rules, pausing</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Summary, export and import, stateless rules</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Google Search with citations</td><td>Yes</td><td>Not asked for; the signed-out version has it</td></tr>
+<tr><td>Understanding and generating images</td><td>Yes</td><td>Not tried</td></tr>
+</table></div>
+<p>The time and bug counts flatter the December result. The January work included deciding what the app should do, and the December prompts reused those decisions. Long use also finds bugs that a short check misses.</p>
+
+<h2 id="advice-for-starting-without-a-subscription">Advice for starting without a subscription</h2>
+<ol>
+<li>Sign in to a free account. Signed out, long code was lost unless it was requested in parts.</li>
+<li>Ask for a single self-contained HTML file. It can be saved and opened in any browser, with nothing to install.</li>
+<li>Put several related features in each request, because file-building rounds are scarce.</li>
+<li>Save every version under its own name, so a bad change can be undone.</li>
+<li>Tell ChatGPT which AI model to use, taking the name from Google's <a href="https://ai.google.dev/gemini-api/docs/models">current model list</a>.</li>
+<li>When something fails, paste the exact error message back into the chat.</li>
+<li>When the daily limit appears, paste in the latest code and ask for the complete updated file as a code block.</li>
+</ol>
+
+<h2 id="what-this-test-does-not-show">What this test does not show</h2>
+<p>This was one app, built once signed out and once on a single free account. Four questions remain open:</p>
+<ul>
+<li><strong>Would a beginner do as well?</strong> An AI wrote and bundled the prompts, joined the signed-out parts and fixed the model names.</li>
+<li><strong>How well does it hold up in use?</strong> With a real key, version 4 has answered one prompt and one forwarded message. The free-tier test also worked, but which features it covered was not recorded. Its rules and summaries have been checked only with made-up replies.</li>
+<li><strong>Can it handle images?</strong> Neither image understanding nor image generation was tried.</li>
+<li><strong>How firm are the limits?</strong> Three file-building rounds in a day is what this account got; OpenAI does not publish a figure on its free-tier page.</li>
+</ul>
+</main>
+</body>
+</html>
