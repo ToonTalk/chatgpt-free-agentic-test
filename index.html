@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent apps built by free ChatGPT</title>
+<meta name="description" content="Web apps for building teams of AI agents, written by the free version of ChatGPT in December 2026.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23264653'/%3E%3Cpath d='M9 10h14M9 10l7 13M23 10l-7 13' stroke='%23e9c46a' stroke-width='2'/%3E%3Ccircle cx='9' cy='10' r='4' fill='%23fff'/%3E%3Ccircle cx='23' cy='10' r='4' fill='%23fff'/%3E%3Ccircle cx='16' cy='23' r='4' fill='%23e76f51'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--bg:#fbfaf7;--text:#22303a;--muted:#5b6870;--line:#d9d6cd;--link:#a63d1f;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#172027;--text:#e8ecee;--muted:#a5b1b8;--line:#35434c;--link:#f2a58c;--card:#1e2930}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:46rem;margin:0 auto;padding:2.5rem 1.25rem 4rem}
+h1{font-size:2rem;line-height:1.2;margin:0 0 1rem}
+h2{font-size:1.25rem;margin:2.5rem 0 .6rem}
+a{color:var(--link)}
+.apps{list-style:none;margin:0;padding:0}
+.apps li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.15rem;margin:.8rem 0}
+.apps p{margin:.25rem 0}
+.apps .open{font-weight:650;font-size:1.08rem}
+.small{color:var(--muted);font-size:.92rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Agent apps built by free ChatGPT</h1>
+<p>In these web apps you create named AI agents, pass their answers to one another, and, in most of them, write rules that do the passing automatically. The free version of ChatGPT wrote them on December 14, 2026, as a test of what someone without a subscription can build.</p>
+
+<h2>Try them</h2>
+<ul class="apps">
+<li>
+<p><a class="open" href="free-account/v4.html">Agent Lab, version 4</a></p>
+<p>The fullest version: rules, summaries with a length slider, and importing a saved session. Start here.</p>
+<p class="small"><a href="free-account/v4-original.html">As ChatGPT wrote it</a></p>
+</li>
+<li>
+<p><a class="open" href="free-account/v3.html">Agent Lab, version 3</a></p>
+<p>Adds rules that pass answers between agents, and a button to pause them.</p>
+<p class="small"><a href="free-account/v3-original.html">As ChatGPT wrote it</a></p>
+</li>
+<li>
+<p><a class="open" href="free-account/v1.html">Agent Lab, version 1</a></p>
+<p>The first request: agents, formatted answers, and forwarding by hand. Version 2 was not saved.</p>
+<p class="small"><a href="free-account/v1-original.html">As ChatGPT wrote it</a></p>
+</li>
+<li>
+<p><a class="open" href="agent-explorer.html">Agent Explorer</a></p>
+<p>Made separately, without signing in to ChatGPT at all. It arrived in six parts that were joined together. It can also ask Gemini to search Google, which needs a paid key.</p>
+<p class="small"><a href="agent-explorer-original.html">As ChatGPT wrote it</a></p>
+</li>
+</ul>
+<p class="small">ChatGPT's originals ask for older Gemini models, which Google refuses for new users. The main links above have current model names, adjusted request settings and a tab icon. Nothing else was changed.</p>
+
+<h2>What you need</h2>
+<p>You need your own Gemini API key from <a href="https://aistudio.google.com/apikey">Google AI Studio</a>. A free key works with the models marked "free tier". The key goes straight from your browser to Google, and the apps do not save it after you close the tab. Your agents and conversations are saved in your browser, so avoid private material on a shared computer.</p>
+<p>Google's <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> require users to be 18 or over, and have extra conditions on free use for people in the UK, the European Economic Area and Switzerland.</p>
+
+<h2>About the test</h2>
+<p>The test asked whether free ChatGPT could now do what took paid Claude and Gemini subscriptions in January 2026. The requests came mostly from Ken Kahn's account of that earlier work, <a href="https://docs.google.com/document/d/1WjC7pjD9rxvgv86ICrzFL7GHfJyprHzv-Ueboh1lwF8/edit">Making an app with Claude and Gemini</a>. Claude, Anthropic's AI assistant, typed them into ChatGPT, checked the results and wrote this page, at Ken Kahn's instruction.</p>
+<p>Most checks used made-up AI replies, so expect some rough edges. The <a href="https://github.com/ToonTalk/chatgpt-free-agentic-test">files on GitHub</a> include ChatGPT's raw output and the test scripts.</p>
+</main>
+</body>
+</html>

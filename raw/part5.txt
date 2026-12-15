@@ -1,0 +1,239 @@
+// ===== MULTI-AGENT SUMMARY =====
+
+async function summarize() {
+  if(busy) return alert("Wait for the current Gemini request to finish.");
+
+  if(!workspace.agents.length)
+    return alert("There are no agents to summarize.");
+
+  const depths=["Brief","Standard","Deep"];
+
+  el("modalContent").innerHTML=`
+    <h2>Workspace summary</h2>
+    <p class="muted">Summarize the conversations across all agents.</p>
+    <label>Summary depth: <strong id="depthLabel">Standard</strong></label>
+    <input id="depthSlider" type="range" min="0" max="2" step="1" value="1"
+      oninput="el('depthLabel').textContent=['Brief','Standard','Deep'][this.value]">
+    <div class="actions" style="margin-top:18px">
+      <button class="primary" onclick="runSummary()">Generate summary</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div>`;
+
+  el("modal").classList.remove("hidden");
+}
+
+async function runSummary() {
+  const depth=Number(el("depthSlider").value);
+  const depthNames=["Brief","Standard","Deep"];
+
+  const instructions=[
+    "Write a concise summary in approximately 150 words.",
+    "Write a structured summary in approximately 500 words.",
+    "Write a comprehensive analysis covering important details, decisions, disagreements, unresolved questions, agent contributions, conclusions and future directions. Be thorough."
+  ];
+
+  const transcript=workspace.agents.map(agent=>{
+    return `AGENT: ${agent.name}
+SYSTEM PROMPT: ${agent.systemPrompt}
+CONVERSATION:
+${agent.history.map(m=>
+  `${m.role.toUpperCase()}: ${m.content}`
+).join("\n\n")}`;
+  }).join("\n\n====================\n\n");
+
+  const prompt=`You are analyzing a multi-agent AI workspace.
+
+Produce a ${depthNames[depth].toLowerCase()} summary.
+
+${instructions[depth]}
+
+Identify which agent contributed each important insight.
+Distinguish established conclusions from suggestions.
+Mention important disagreements and unresolved questions.
+
+WORKSPACE TRANSCRIPT:
+
+${transcript}`;
+
+  const temporaryAgent={
+    name:"Workspace Summarizer",
+    systemPrompt:"You are an expert analyst of multi-agent AI conversations. Be accurate and objective.",
+    grounding:false,
+    history:[]
+  };
+
+  closeModal();
+  busy=true;
+
+  log(`Generating ${depthNames[depth].toLowerCase()} workspace summary.`);
+
+  try {
+    const result=await callGemini(temporaryAgent,prompt,{
+      stateless:true
+    });
+
+    showSummaryResult(result.text,depthNames[depth]);
+    log("Workspace summary generated successfully.");
+
+  } catch(error) {
+    log("Summary failed: "+error.message,"error");
+    alert("Summary failed: "+error.message);
+  } finally {
+    busy=false;
+  }
+}
+
+function showSummaryResult(content,depth) {
+  el("modalContent").innerHTML=`
+    <div class="row between">
+      <h2>Workspace summary</h2>
+      <span class="pill">${depth}</span>
+    </div>
+    <div class="message-body" style="max-height:60vh;overflow:auto">
+      ${renderMarkdown(content)}
+    </div>
+    <div class="actions" style="margin-top:18px">
+      <button onclick="copySummary()">Copy summary</button>
+      <button onclick="closeModal()">Close</button>
+    </div>`;
+
+  window.latestSummary=content;
+  el("modal").classList.remove("hidden");
+}
+
+function copySummary() {
+  if(window.latestSummary)
+    navigator.clipboard.writeText(window.latestSummary);
+}
+
+// ===== WORKSPACE EXPORT =====
+
+function exportWorkspace() {
+  const data={
+    ...workspace,
+    exportedAt:new Date().toISOString(),
+    format:"agent-explorer-workspace"
+  };
+
+  const blob=new Blob(
+    [JSON.stringify(data,null,2)],
+    {type:"application/json"}
+  );
+
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+
+  link.href=url;
+  link.download=`agent-workspace-${new Date().toISOString().slice(0,10)}.json`;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+
+  log("Workspace exported as JSON.");
+}
+
+// ===== WORKSPACE IMPORT =====
+
+function importWorkspace(event) {
+  const file=event.target.files?.[0];
+  if(!file) return;
+
+  const reader=new FileReader();
+
+  reader.onload=()=>{
+    try {
+      const data=JSON.parse(reader.result);
+
+      if(!data || data.format!=="agent-explorer-workspace")
+        throw new Error("This is not an Agent Explorer workspace file.");
+
+      if(!Array.isArray(data.agents)||!Array.isArray(data.rules))
+        throw new Error("Missing agents or rules.");
+
+      // Basic structural validation.
+      const ids=new Set();
+
+      for(const agent of data.agents) {
+        if(!agent.id || !agent.name ||
+           !Array.isArray(agent.history))
+          throw new Error("Invalid agent data.");
+
+        if(ids.has(agent.id))
+          throw new Error("Duplicate agent ID.");
+
+        ids.add(agent.id);
+
+        agent.systemPrompt=String(agent.systemPrompt||"");
+        agent.grounding=!!agent.grounding;
+      }
+
+      for(const rule of data.rules) {
+        if(!rule.id || !ids.has(rule.sourceId) ||
+           !ids.has(rule.targetId))
+          throw new Error("Invalid rule or missing agent reference.");
+
+        if(!["always","contains","regex"].includes(rule.trigger))
+          throw new Error("Invalid rule trigger.");
+
+        if(rule.trigger==="regex")
+          new RegExp(rule.matchText);
+      }
+
+      if(!confirm(
+        "Import this workspace? Your current workspace will be replaced. All automation rules will be paused."
+      )) return;
+
+      workspace={
+        version:1,
+        agents:data.agents,
+        rules:data.rules,
+        rulesPaused:true,
+        activity:Array.isArray(data.activity)?data.activity:[]
+      };
+
+      currentAgentId=workspace.agents[0]?.id||null;
+
+      log("Workspace imported. Automation rules automatically paused.");
+
+      saveWorkspace();
+      renderAll();
+
+      alert("Workspace imported successfully. Rules are paused.");
+
+    } catch(error) {
+      alert("Import failed: "+error.message);
+    } finally {
+      event.target.value="";
+    }
+  };
+
+  reader.onerror=()=>{
+    alert("Could not read the selected file.");
+    event.target.value="";
+  };
+
+  reader.readAsText(file);
+}
+
+// ===== CLEAR ALL CONVERSATIONS =====
+
+function clearAllMessages() {
+  if(!workspace.agents.length)
+    return alert("There are no agents.");
+
+  if(!confirm(
+    "Delete ALL messages from ALL agents? Agents and automation rules will remain."
+  )) return;
+
+  for(const agent of workspace.agents) {
+    agent.history=[];
+  }
+
+  log("Cleared conversation histories for all agents.");
+
+  saveWorkspace();
+  renderAll();
+}

@@ -1,0 +1,293 @@
+// ===== MANUAL MESSAGE FORWARDING =====
+
+function openForward(sourceId,messageIndex) {
+  const source=workspace.agents.find(a=>a.id===sourceId);
+  const message=source?.history[messageIndex];
+
+  if(!message || message.role!=="assistant") return;
+
+  if(!workspace.agents.length) return alert("No destination agents available.");
+
+  const choices=workspace.agents.map(a=>
+    `<option value="${a.id}">${escapeHtml(a.name)}</option>`
+  ).join("");
+
+  el("modalContent").innerHTML=`
+    <h2>Forward response</h2>
+    <p class="muted">From: ${escapeHtml(source.name)}</p>
+    <label>Destination agent</label>
+    <select id="forwardTarget">${choices}</select>
+    <label>Prefix (optional)</label>
+    <textarea id="forwardPrefix" placeholder="Additional instructions before the response..." rows="3"></textarea>
+    <label>Postfix (optional)</label>
+    <textarea id="forwardPostfix" placeholder="Additional instructions after the response..." rows="3"></textarea>
+    <div class="card" style="max-height:130px;overflow:auto">
+      ${escapeHtml(message.content.slice(0,500))}${message.content.length>500?"…":""}
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="executeForward('${sourceId}',${messageIndex})">Forward</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div>`;
+  el("modal").classList.remove("hidden");
+}
+
+async function executeForward(sourceId,messageIndex) {
+  const source=workspace.agents.find(a=>a.id===sourceId);
+  const message=source?.history[messageIndex];
+  if(!message) return;
+
+  const targetId=el("forwardTarget").value;
+  const prefix=el("forwardPrefix").value;
+  const postfix=el("forwardPostfix").value;
+
+  const content=[prefix,message.content,postfix]
+    .filter(Boolean).join("\n\n");
+
+  closeModal();
+
+  log(`Manually forwarded response from ${source.name}.`);
+  await deliverToAgent(targetId,content,{
+    origin:"manual-forward",
+    stateless:false
+  });
+}
+
+// ===== AUTOMATION RULES =====
+
+function toggleRules() {
+  workspace.rulesPaused=!workspace.rulesPaused;
+  saveWorkspace();
+
+  log(workspace.rulesPaused?
+    "All automation rules paused.":
+    "All automation rules resumed."
+  );
+
+  renderAll();
+}
+
+function manageRules() {
+  const rules=workspace.rules.map(r=>{
+    const source=workspace.agents.find(a=>a.id===r.sourceId);
+    const target=workspace.agents.find(a=>a.id===r.targetId);
+
+    return `
+      <div class="rule-item">
+        <div class="row between">
+          <strong>${escapeHtml(r.name)}</strong>
+          <span class="pill">${r.enabled?"Enabled":"Disabled"}</span>
+        </div>
+        <p class="muted">
+          ${escapeHtml(source?.name||"Missing source")}
+          → ${escapeHtml(target?.name||"Missing target")}
+        </p>
+        <p>${escapeHtml(r.trigger)}${r.matchText?
+          ": "+escapeHtml(r.matchText):""}</p>
+        <div class="actions">
+          <button onclick="editRule('${r.id}')">Edit</button>
+          <button class="danger" onclick="deleteRule('${r.id}')">Delete</button>
+        </div>
+      </div>`;
+  }).join("");
+
+  el("modalContent").innerHTML=`
+    <div class="row between">
+      <h2>Automation rules</h2>
+      <button onclick="newRule()">+ New rule</button>
+    </div>
+    <p class="muted">Rules run after their source agent responds.</p>
+    ${rules||'<p class="muted">No automation rules created yet.</p>'}
+    <div class="actions" style="margin-top:15px">
+      <button onclick="closeModal()">Close</button>
+    </div>`;
+  el("modal").classList.remove("hidden");
+}
+
+function newRule() {
+  if(workspace.agents.length<1)
+    return alert("Create at least one agent first.");
+
+  showRuleEditor({
+    id:uid(),
+    name:"New rule",
+    sourceId:workspace.agents[0].id,
+    targetId:workspace.agents[0].id,
+    trigger:"always",
+    matchText:"",
+    prefix:"",
+    postfix:"",
+    stateless:false,
+    enabled:true
+  },true);
+}
+
+function editRule(id) {
+  const rule=workspace.rules.find(r=>r.id===id);
+  if(rule) showRuleEditor(rule,false);
+}
+
+function showRuleEditor(rule,isNew) {
+  const options=workspace.agents.map(a=>
+    `<option value="${a.id}">${escapeHtml(a.name)}</option>`
+  ).join("");
+
+  el("modalContent").innerHTML=`
+    <h2>${isNew?"Create rule":"Edit rule"}</h2>
+    <label>Rule name</label>
+    <input id="ruleName" value="${escapeAttr(rule.name)}">
+
+    <label>Source agent</label>
+    <select id="ruleSource">${options}</select>
+
+    <label>Target agent</label>
+    <select id="ruleTarget">${options}</select>
+
+    <label>Trigger condition</label>
+    <select id="ruleTrigger" onchange="updateRuleFields()">
+      <option value="always">ALWAYS after response</option>
+      <option value="contains">Response contains text</option>
+      <option value="regex">Response matches regex</option>
+    </select>
+
+    <div id="ruleMatchArea">
+      <label>Matching text or regex</label>
+      <input id="ruleMatch" value="${escapeAttr(rule.matchText)}">
+    </div>
+
+    <label>Prefix (optional)</label>
+    <textarea id="rulePrefix" rows="2">${escapeHtml(rule.prefix)}</textarea>
+
+    <label>Postfix (optional)</label>
+    <textarea id="rulePostfix" rows="2">${escapeHtml(rule.postfix)}</textarea>
+
+    <label class="row" style="color:var(--text)">
+      <input id="ruleStateless" type="checkbox" style="width:auto"
+        ${rule.stateless?"checked":""}>
+      Stateless: target receives no previous history as context
+    </label>
+
+    <label class="row" style="color:var(--text)">
+      <input id="ruleEnabled" type="checkbox" style="width:auto"
+        ${rule.enabled?"checked":""}>
+      Rule enabled
+    </label>
+
+    <div class="actions" style="margin-top:15px">
+      <button class="primary" onclick="saveRule('${rule.id}',${isNew})">Save rule</button>
+      <button onclick="manageRules()">Cancel</button>
+    </div>`;
+
+  el("ruleSource").value=rule.sourceId;
+  el("ruleTarget").value=rule.targetId;
+  el("ruleTrigger").value=rule.trigger;
+
+  updateRuleFields();
+}
+
+function updateRuleFields() {
+  const trigger=el("ruleTrigger").value;
+  el("ruleMatchArea").classList.toggle("hidden",trigger==="always");
+  el("ruleMatch").placeholder=trigger==="regex"?
+    "Example: \\bapproved\\b":"Text to find in response";
+}
+
+function saveRule(id,isNew) {
+  const name=el("ruleName").value.trim();
+  const trigger=el("ruleTrigger").value;
+  const matchText=el("ruleMatch").value;
+
+  if(!name) return alert("Enter a rule name.");
+  if(trigger!=="always"&&!matchText)
+    return alert("Enter matching text or a regular expression.");
+
+  if(trigger==="regex") {
+    try { new RegExp(matchText); }
+    catch(e) { return alert("Invalid regular expression: "+e.message); }
+  }
+
+  const rule={
+    id,name,
+    sourceId:el("ruleSource").value,
+    targetId:el("ruleTarget").value,
+    trigger,
+    matchText,
+    prefix:el("rulePrefix").value,
+    postfix:el("rulePostfix").value,
+    stateless:el("ruleStateless").checked,
+    enabled:el("ruleEnabled").checked
+  };
+
+  if(isNew) workspace.rules.push(rule);
+  else {
+    const index=workspace.rules.findIndex(r=>r.id===id);
+    if(index<0) return;
+    workspace.rules[index]=rule;
+  }
+
+  saveWorkspace();
+  log(`${isNew?"Created":"Updated"} rule: ${name}`);
+  manageRules();
+}
+
+function deleteRule(id) {
+  const rule=workspace.rules.find(r=>r.id===id);
+  if(!rule || !confirm(`Delete rule "${rule.name}"?`)) return;
+
+  workspace.rules=workspace.rules.filter(r=>r.id!==id);
+  saveWorkspace();
+  log(`Deleted rule: ${rule.name}`);
+  manageRules();
+}
+
+// ===== AUTOMATIC RULE EXECUTION =====
+
+async function processRules(sourceId,message) {
+  if(workspace.rulesPaused) return;
+
+  const matching=workspace.rules.filter(rule=>
+    rule.enabled && rule.sourceId===sourceId
+  );
+
+  for(const rule of matching) {
+    // Recheck pause state and existence before each execution.
+    if(workspace.rulesPaused) break;
+
+    if(!workspace.rules.some(r=>r.id===rule.id && r.enabled)) continue;
+
+    let matches=false;
+
+    try {
+      if(rule.trigger==="always") {
+        matches=true;
+      } else if(rule.trigger==="contains") {
+        matches=message.content.includes(rule.matchText);
+      } else if(rule.trigger==="regex") {
+        matches=new RegExp(rule.matchText).test(message.content);
+      }
+    } catch(error) {
+      log(`Rule "${rule.name}" failed: ${error.message}`,"error");
+      continue;
+    }
+
+    if(!matches) continue;
+
+    const target=workspace.agents.find(a=>a.id===rule.targetId);
+    if(!target) continue;
+
+    const forwarded=[
+      rule.prefix,
+      message.content,
+      rule.postfix
+    ].filter(Boolean).join("\n\n");
+
+    log(`Rule "${rule.name}" fired: forwarding to ${target.name}.`);
+
+    // Prevent an automation chain from colliding with another
+    // in-flight Gemini request.
+    await deliverToAgent(target.id,forwarded,{
+      origin:"automation",
+      stateless:rule.stateless,
+      ruleId:rule.id
+    });
+  }
+}

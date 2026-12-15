@@ -1,0 +1,273 @@
+// ===== FINAL INTEGRATION FIXES =====
+
+// Automation chain depth protection.
+const MAX_AUTOMATION_DEPTH = 8;
+
+// ===== REPLACEMENT MESSAGE DELIVERY =====
+
+async function deliverToAgent(agentId,message,options={}) {
+  const agent=workspace.agents.find(a=>a.id===agentId);
+  if(!agent) {
+    log("Delivery failed: destination agent not found.","error");
+    return null;
+  }
+
+  if(busy) {
+    log("Delivery blocked: another request is running.","error");
+    return null;
+  }
+
+  const depth=options.depth||0;
+
+  busy=true;
+  currentAgentId=agentId;
+  renderAll();
+
+  const origin=options.origin||"manual";
+
+  agent.history.push({
+    id:uid(),
+    role:"user",
+    content:message,
+    forwarded:origin!=="manual",
+    origin,
+    timestamp:new Date().toISOString()
+  });
+
+  saveWorkspace();
+  renderAll();
+
+  log(`Sending message to ${agent.name}.`);
+
+  el("sendBtn").disabled=true;
+  el("sendBtn").textContent="Thinking…";
+
+  const placeholder=document.createElement("div");
+  placeholder.className="message assistant";
+  placeholder.textContent="Gemini is thinking…";
+  el("chat").appendChild(placeholder);
+  el("chat").scrollTop=el("chat").scrollHeight;
+
+  try {
+    const result=await callGemini(agent,message,{
+      stateless:!!options.stateless
+    });
+
+    const response={
+      id:uid(),
+      role:"assistant",
+      content:result.text,
+      sources:result.sources,
+      forwarded:false,
+      timestamp:new Date().toISOString(),
+      origin
+    };
+
+    agent.history.push(response);
+
+    placeholder.remove();
+    saveWorkspace();
+    renderAll();
+
+    log(`Agent ${agent.name} responded successfully.`);
+
+    if(result.sources.length) {
+      log(`Retrieved ${result.sources.length} grounding citations.`);
+    }
+
+    // Release the request lock before processing automation.
+    // This allows subsequent agents to receive their own requests.
+    busy=false;
+
+    if(depth<MAX_AUTOMATION_DEPTH &&
+       typeof processRules==="function") {
+      await processRules(agent.id,response,depth);
+    } else if(depth>=MAX_AUTOMATION_DEPTH) {
+      log("Maximum automation depth reached. Chain stopped.","error");
+    }
+
+    return response;
+
+  } catch(error) {
+    placeholder.remove();
+
+    log(`Request failed for ${agent.name}: ${error.message}`,"error");
+
+    agent.history.push({
+      id:uid(),
+      role:"assistant",
+      content:`**API Error:** ${error.message}`,
+      sources:[],
+      error:true,
+      timestamp:new Date().toISOString()
+    });
+
+    saveWorkspace();
+    renderAll();
+    return null;
+
+  } finally {
+    busy=false;
+    el("sendBtn").disabled=false;
+    el("sendBtn").textContent="Send";
+  }
+}
+
+// ===== REPLACEMENT AUTOMATION ENGINE =====
+
+async function processRules(sourceId,message,depth=0) {
+  if(workspace.rulesPaused) return;
+
+  if(depth>=MAX_AUTOMATION_DEPTH) {
+    log("Automation chain stopped at maximum depth.","error");
+    return;
+  }
+
+  const matching=workspace.rules.filter(r=>
+    r.enabled && r.sourceId===sourceId
+  );
+
+  for(const rule of matching) {
+    if(workspace.rulesPaused) break;
+
+    if(!workspace.rules.some(r=>r.id===rule.id && r.enabled))
+      continue;
+
+    let matches=false;
+
+    try {
+      switch(rule.trigger) {
+        case "always":
+          matches=true;
+          break;
+
+        case "contains":
+          matches=message.content.includes(rule.matchText);
+          break;
+
+        case "regex":
+          matches=new RegExp(rule.matchText).test(message.content);
+          break;
+      }
+    } catch(error) {
+      log(`Invalid rule ${rule.name}: ${error.message}`,"error");
+      continue;
+    }
+
+    if(!matches) continue;
+
+    const target=workspace.agents.find(a=>a.id===rule.targetId);
+    if(!target) {
+      log(`Rule ${rule.name}: target agent missing.`,"error");
+      continue;
+    }
+
+    const forwarded=[
+      rule.prefix,
+      message.content,
+      rule.postfix
+    ].filter(Boolean).join("\n\n");
+
+    log(`Rule "${rule.name}" triggered: ${target.name}.`);
+
+    // Execute sequentially, allowing each response to trigger
+    // its own downstream automation rules.
+    await deliverToAgent(target.id,forwarded,{
+      origin:"automation",
+      stateless:rule.stateless,
+      depth:depth+1
+    });
+  }
+}
+
+// ===== IMPROVED IMPORT VALIDATION =====
+
+function validateWorkspace(data) {
+  if(!data || data.format!=="agent-explorer-workspace")
+    throw new Error("Invalid workspace format.");
+
+  if(!Array.isArray(data.agents) ||
+     !Array.isArray(data.rules))
+    throw new Error("Agents and rules must be arrays.");
+
+  if(data.agents.length>100)
+    throw new Error("Workspace contains too many agents.");
+
+  if(data.rules.length>500)
+    throw new Error("Workspace contains too many rules.");
+
+  const ids=new Set();
+
+  for(const agent of data.agents) {
+    if(typeof agent.id!=="string" ||
+       typeof agent.name!=="string" ||
+       !Array.isArray(agent.history))
+      throw new Error("Invalid agent structure.");
+
+    if(ids.has(agent.id))
+      throw new Error("Duplicate agent identifier.");
+
+    ids.add(agent.id);
+
+    for(const msg of agent.history) {
+      if(!["user","assistant"].includes(msg.role) ||
+         typeof msg.content!=="string")
+        throw new Error("Invalid conversation message.");
+    }
+  }
+
+  for(const rule of data.rules) {
+    if(!ids.has(rule.sourceId) ||
+       !ids.has(rule.targetId))
+      throw new Error("Rule references a missing agent.");
+
+    if(!["always","contains","regex"].includes(rule.trigger))
+      throw new Error("Unknown rule trigger.");
+
+    if(rule.trigger==="regex")
+      new RegExp(rule.matchText);
+  }
+
+  return true;
+}
+
+// ===== IMPROVED CLEAR FUNCTION =====
+
+function clearAllMessages() {
+  if(!workspace.agents.length) return;
+
+  if(busy)
+    return alert("Wait until the current request finishes.");
+
+  const confirmed=confirm(
+    "Permanently clear every conversation history? This cannot be undone."
+  );
+
+  if(!confirmed) return;
+
+  workspace.agents.forEach(agent=>{
+    agent.history=[];
+  });
+
+  workspace.activity=[];
+
+  log("All agent conversation histories cleared.");
+  saveWorkspace();
+  renderAll();
+}
+
+// ===== INITIALIZATION CHECKS =====
+
+function initializeExplorer() {
+  if(!workspace.agents.length) {
+    log("Welcome to Agent Explorer. Create your first agent to begin.");
+  }
+
+  if(!getKey()) {
+    log("Gemini API key not configured.");
+  }
+
+  renderAll();
+}
+
+initializeExplorer();

@@ -1,0 +1,253 @@
+// ===== AGENT MANAGEMENT =====
+
+function newAgent() {
+  showAgentEditor({
+    id:uid(),
+    name:"New Agent",
+    systemPrompt:"You are a helpful AI assistant.",
+    grounding:false,
+    history:[]
+  },true);
+}
+
+function editAgent() {
+  const agent=activeAgent();
+  if(agent) showAgentEditor(agent,false);
+}
+
+function showAgentEditor(agent,isNew) {
+  el("modalContent").innerHTML=`
+    <h2>${isNew?"Create agent":"Edit agent"}</h2>
+    <label>Agent name</label>
+    <input id="editName" maxlength="70" value="${escapeAttr(agent.name)}">
+    <label>System prompt</label>
+    <textarea id="editPrompt" style="min-height:170px">${escapeHtml(agent.systemPrompt)}</textarea>
+    <label class="row" style="color:var(--text)">
+      <input id="editGrounding" type="checkbox" style="width:auto"
+        ${agent.grounding?"checked":""}>
+      Use Google Search grounding
+    </label>
+    <p class="muted">When enabled, Gemini can search Google and return grounding sources where supported by the selected model.</p>
+    <div class="actions" style="margin-top:18px">
+      <button class="primary" onclick="saveAgentEditor('${agent.id}',${isNew})">Save agent</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div>`;
+  el("modal").classList.remove("hidden");
+}
+
+function saveAgentEditor(id,isNew) {
+  const name=el("editName").value.trim();
+  const prompt=el("editPrompt").value.trim();
+  if(!name) return alert("Enter an agent name.");
+  if(!prompt) return alert("Enter a system prompt.");
+
+  if(workspace.agents.some(a=>a.id!==id && a.name.toLowerCase()===name.toLowerCase()))
+    return alert("An agent with that name already exists.");
+
+  if(isNew) {
+    workspace.agents.push({
+      id,name,systemPrompt:prompt,
+      grounding:el("editGrounding").checked,
+      history:[]
+    });
+    currentAgentId=id;
+    log(`Created agent: ${name}`);
+  } else {
+    const agent=workspace.agents.find(a=>a.id===id);
+    if(!agent) return;
+    agent.name=name;
+    agent.systemPrompt=prompt;
+    agent.grounding=el("editGrounding").checked;
+    log(`Updated agent: ${name}`);
+  }
+
+  saveWorkspace();
+  closeModal();
+  renderAll();
+}
+
+function deleteAgent() {
+  const agent=activeAgent();
+  if(!agent) return;
+  if(!confirm(`Delete "${agent.name}" and its conversation history?`)) return;
+
+  workspace.agents=workspace.agents.filter(a=>a.id!==agent.id);
+  workspace.rules=workspace.rules.filter(r=>
+    r.sourceId!==agent.id && r.targetId!==agent.id
+  );
+  currentAgentId=workspace.agents[0]?.id||null;
+  log(`Deleted agent: ${agent.name}`);
+  saveWorkspace();
+  renderAll();
+}
+
+function moveAgent(id,direction) {
+  const index=workspace.agents.findIndex(a=>a.id===id);
+  const target=index+direction;
+  if(index<0 || target<0 || target>=workspace.agents.length) return;
+
+  [workspace.agents[index],workspace.agents[target]]=
+  [workspace.agents[target],workspace.agents[index]];
+
+  saveWorkspace();
+  renderAgents();
+}
+
+function selectAgent(id) {
+  currentAgentId=id;
+  renderAll();
+}
+
+// ===== AGENT LIST RENDERING =====
+
+function renderAgents() {
+  el("agentList").innerHTML=workspace.agents.map((a,i)=>`
+    <div class="agent-item ${a.id===currentAgentId?"active":""}">
+      <div class="agent-name" style="flex:1" onclick="selectAgent('${a.id}')">
+        ${escapeHtml(a.name)}
+        <div><span class="pill">${a.history.length} messages</span>
+        ${a.grounding?'<span class="pill">Search</span>':""}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <button style="padding:0 5px" title="Move up"
+          onclick="moveAgent('${a.id}',-1)" ${i===0?"disabled":""}>↑</button>
+        <button style="padding:0 5px" title="Move down"
+          onclick="moveAgent('${a.id}',1)" ${i===workspace.agents.length-1?"disabled":""}>↓</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+// ===== SAFE MARKDOWN RENDERING =====
+
+// Escape HTML before formatting Markdown.
+// This intentionally supports a practical subset of Markdown.
+
+function escapeHtml(value) {
+  return String(value??"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+function escapeAttr(value) {
+  return escapeHtml(value).replace(/`/g,"&#96;");
+}
+
+function renderMarkdown(source) {
+  let text=escapeHtml(source);
+
+  // Fenced code blocks
+  const blocks=[];
+  text=text.replace(/```(\w*)\n?([\s\S]*?)```/g,(match,lang,code)=>{
+    const key=`%%CODE${blocks.length}%%`;
+    blocks.push(`<pre><code>${code}</code></pre>`);
+    return key;
+  });
+
+  // Inline code
+  text=text.replace(/`([^`\n]+)`/g,"<code>$1</code>");
+
+  // Links: allow only HTTP(S) destinations.
+  text=text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+  // Headings
+  text=text.replace(/^### (.+)$/gm,"<h4>$1</h4>");
+  text=text.replace(/^## (.+)$/gm,"<h3>$1</h3>");
+  text=text.replace(/^# (.+)$/gm,"<h2>$1</h2>");
+
+  // Formatting
+  text=text.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
+  text=text.replace(/\*(.+?)\*/g,"<em>$1</em>");
+  text=text.replace(/~~(.+?)~~/g,"<del>$1</del>");
+
+  // Blockquotes
+  text=text.replace(/^&gt; (.+)$/gm,"<blockquote>$1</blockquote>");
+
+  // Lists
+  text=text.replace(/^(?:- |\* )(.+)$/gm,"<li>$1</li>");
+  text=text.replace(/(<li>[\s\S]*?<\/li>)/g,"<ul>$1</ul>");
+  text=text.replace(/<\/ul>\s*<ul>/g,"");
+
+  // Paragraphs and line breaks
+  text=text.split(/\n{2,}/).map(part=>{
+    if(/^(<h[234]>|<pre>|<ul>|<blockquote>|%%CODE)/.test(part))
+      return part;
+    return `<p>${part.replace(/\n/g,"<br>")}</p>`;
+  }).join("");
+
+  blocks.forEach((html,i)=>{
+    text=text.replace(`%%CODE${i}%%`,html);
+  });
+
+  return text;
+}
+
+// ===== CONVERSATION HISTORY =====
+
+function renderChat() {
+  const agent=activeAgent();
+  const chat=el("chat");
+
+  if(!agent) {
+    chat.innerHTML='<p class="muted">Create an agent to begin exploring multi-agent AI.</p>';
+    el("currentAgentName").textContent="No agent selected";
+    el("agentInfo").textContent="";
+    return;
+  }
+
+  el("currentAgentName").textContent=agent.name;
+  el("agentInfo").textContent=
+    `System prompt: ${agent.systemPrompt.slice(0,120)}${agent.systemPrompt.length>120?"…":""}`;
+
+  chat.innerHTML=agent.history.map((m,i)=>`
+    <div class="message ${m.role==="user"?"user":"assistant"}">
+      <div class="row between">
+        <strong>${m.role==="user"?"You":"Gemini"}</strong>
+        <span class="pill">${m.forwarded?"Forwarded":m.role}</span>
+      </div>
+      <div class="message-body">${renderMarkdown(m.content)}</div>
+      ${m.sources?.length?`
+        <div class="section">
+          <strong>Sources</strong>
+          ${m.sources.map(s=>`
+            <div><a href="${escapeAttr(s.uri)}" target="_blank"
+              rel="noopener noreferrer">${escapeHtml(s.title||s.uri)}</a></div>
+          `).join("")}
+        </div>`:""}
+      ${m.role==="assistant"?`
+        <div class="actions" style="margin-top:10px">
+          <button onclick="openForward('${agent.id}',${i})">↗ Forward</button>
+        </div>`:""}
+    </div>
+  `).join("");
+
+  chat.scrollTop=chat.scrollHeight;
+}
+
+function renderLog() {
+  el("activityLog").innerHTML=workspace.activity.map(item=>`
+    <div class="log-entry">
+      <div class="log-time">${escapeHtml(new Date(item.time).toLocaleString())}</div>
+      ${escapeHtml(item.message)}
+    </div>
+  `).join("");
+}
+
+function renderAll() {
+  renderAgents();
+  renderChat();
+  renderLog();
+
+  el("rulesStatus").textContent=workspace.rulesPaused?
+    "Rules paused":"Rules active";
+  el("rulesStatus").style.color=workspace.rulesPaused?
+    "var(--yellow)":"var(--green)";
+  el("pauseRulesBtn").textContent=workspace.rulesPaused?
+    "Resume all rules":"Pause all rules";
+}
+
+// Initialize
+loadWorkspace();
+</script>

@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111a2d'/%3E%3Cpath d='M9 10h14M9 10l7 13M23 10l-7 13' stroke='%238b9cff' stroke-width='2'/%3E%3Ccircle cx='9' cy='10' r='4' fill='%238b9cff'/%3E%3Ccircle cx='23' cy='10' r='4' fill='%2358d6bd'/%3E%3Ccircle cx='16' cy='23' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg:#10131b; --panel:#191e29; --panel2:#202737;
+  --border:#30394b; --text:#e8edf7; --muted:#929db0;
+  --accent:#8b9cf7; --green:#65d6a0; --red:#f07885;
+  --yellow:#e9c779; --radius:12px;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.55 system-ui,-apple-system,sans-serif;
+}
+button,input,textarea,select {font:inherit}
+button {
+  background:var(--panel2);color:var(--text);
+  border:1px solid var(--border);border-radius:8px;
+  padding:8px 12px;cursor:pointer;
+}
+button:hover {border-color:var(--accent);color:var(--accent)}
+button.primary {background:var(--accent);color:#10131b;border:0;font-weight:700}
+button.danger {color:var(--red)}
+button:disabled {opacity:.4;cursor:not-allowed}
+input,textarea,select {
+  width:100%;background:var(--bg);color:var(--text);
+  border:1px solid var(--border);border-radius:8px;
+  padding:9px;outline:none;
+}
+input:focus,textarea:focus,select:focus {border-color:var(--accent)}
+textarea {resize:vertical;min-height:90px}
+label {display:block;color:var(--muted);margin:10px 0 5px}
+small,.muted {color:var(--muted)}
+header {
+  padding:14px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;flex-wrap:wrap;background:var(--panel);
+}
+h1 {font-size:19px;margin:0}
+h2 {font-size:16px;margin:0 0 12px}
+h3 {font-size:14px;margin:0}
+.brand {display:flex;align-items:center;gap:10px}
+.logo {font-size:24px}
+.toolbar,.actions {display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.workspace {
+  display:grid;grid-template-columns:245px minmax(0,1fr) 270px;
+  min-height:calc(100vh - 65px);
+}
+.sidebar,.rightbar {padding:15px;background:var(--panel)}
+.sidebar {border-right:1px solid var(--border)}
+.rightbar {border-left:1px solid var(--border)}
+.center {padding:20px;min-width:0;display:flex;flex-direction:column}
+.section {margin-bottom:18px}
+.agent-list {display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.agent-item {
+  padding:10px;border-radius:8px;border:1px solid transparent;
+  cursor:pointer;display:flex;justify-content:space-between;gap:5px;
+}
+.agent-item:hover {background:var(--panel2)}
+.agent-item.active {background:var(--panel2);border-color:var(--accent)}
+.agent-name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card {
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:var(--radius);padding:14px;margin-bottom:12px;
+}
+.chat {
+  flex:1;min-height:300px;max-height:65vh;overflow-y:auto;
+  display:flex;flex-direction:column;gap:13px;padding:5px;
+}
+.message {
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:12px;padding:13px;max-width:95%;
+}
+.message.user {align-self:flex-end;background:#222c43}
+.message.assistant {align-self:flex-start}
+.message pre {overflow-x:auto;background:var(--bg);padding:10px;border-radius:8px}
+.message code {color:var(--green)}
+.message a {color:var(--accent)}
+.message blockquote {border-left:3px solid var(--accent);padding-left:12px;color:var(--muted)}
+.message img {max-width:100%}
+.message p:first-child {margin-top:0}
+.message p:last-child {margin-bottom:0}
+.composer {display:flex;gap:8px;margin-top:12px;align-items:flex-end}
+.composer textarea {min-height:65px;max-height:180px}
+.log {font-size:12px;max-height:45vh;overflow:auto}
+.log-entry {padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.log-time {color:var(--muted);font-size:10px}
+.pill {font-size:11px;padding:2px 7px;border-radius:20px;background:var(--panel2);color:var(--muted)}
+.row {display:flex;align-items:center;gap:8px}
+.between {justify-content:space-between}
+.hidden {display:none!important}
+.rule-item {padding:9px;border-bottom:1px solid var(--border)}
+.status {color:var(--green)}
+#modal {
+  position:fixed;inset:0;background:#0009;z-index:10;
+  display:flex;align-items:center;justify-content:center;padding:15px;
+}
+.modal-box {
+  width:min(550px,100%);max-height:90vh;overflow:auto;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:14px;padding:20px;
+}
+@media(max-width:950px) {
+  .workspace {grid-template-columns:200px minmax(0,1fr)}
+  .rightbar {grid-column:1/-1;border:0;border-top:1px solid var(--border)}
+}
+@media(max-width:600px) {
+  .workspace {display:flex;flex-direction:column}
+  .sidebar,.rightbar {border:0;border-bottom:1px solid var(--border)}
+  .center {padding:12px}
+  .chat {max-height:55vh}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">◈</span><h1>Agent Explorer</h1><span class="pill">Gemini powered</span></div>
+  <div class="toolbar">
+    <input id="apiKey" type="password" placeholder="Paste Gemini API key" style="width:190px">
+    <button onclick="saveKey()">Save key</button>
+    <button onclick="summarize()">Summary</button>
+    <button onclick="exportWorkspace()">Export</button>
+    <button onclick="document.getElementById('importFile').click()">Import</button>
+    <input id="importFile" type="file" accept=".json,application/json" class="hidden" onchange="importWorkspace(event)">
+  </div>
+</header>
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="row between"><h2>Agents</h2><button onclick="newAgent()">+ New</button></div>
+    <div id="agentList" class="agent-list"></div>
+    <div class="section" style="margin-top:20px">
+      <button class="danger" style="width:100%" onclick="clearAllMessages()">Clear all messages</button>
+    </div>
+    <div class="card">
+      <h3>Automation</h3>
+      <p id="rulesStatus" class="status">Rules active</p>
+      <button id="pauseRulesBtn" style="width:100%" onclick="toggleRules()">Pause all rules</button>
+      <button style="width:100%;margin-top:7px" onclick="manageRules()">Manage rules</button>
+    </div>
+  </aside>
+  <main class="center">
+    <div id="agentHeader" class="row between">
+      <h2 id="currentAgentName">No agent selected</h2>
+      <div class="actions">
+        <button onclick="editAgent()">Edit</button>
+        <button class="danger" onclick="deleteAgent()">Delete</button>
+      </div>
+    </div>
+    <div id="agentInfo" class="muted section"></div>
+    <div id="chat" class="chat"></div>
+    <div class="composer">
+      <textarea id="userInput" placeholder="Message this agent..."></textarea>
+      <button class="primary" id="sendBtn" onclick="sendMessage()">Send</button>
+    </div>
+  </main>
+  <aside class="rightbar">
+    <h2>Activity log</h2>
+    <div class="log" id="activityLog"></div>
+  </aside>
+</div>
+<div id="modal" class="hidden" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box" id="modalContent"></div>
+</div>
+<script>
+"use strict";
+
+// ===== WORKSPACE DATA MODEL =====
+const STORAGE_KEY = "agent-explorer-workspace-v1";
+const KEY_STORAGE = "agent-explorer-gemini-key";
+
+let workspace = {
+  version:1,
+  agents:[],
+  rules:[],
+  rulesPaused:false,
+  activity:[]
+};
+let currentAgentId = null;
+let busy = false;
+let summaryDepth = 1;
+
+const uid = () => crypto.randomUUID();
+const el = id => document.getElementById(id);
+const activeAgent = () => workspace.agents.find(a=>a.id===currentAgentId);
+const now = () => new Date().toLocaleTimeString();
+
+function saveWorkspace() {
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));
+}
+
+function loadWorkspace() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if(saved && saved.version===1) workspace=saved;
+  } catch(e) { console.error("Workspace load failed",e); }
+  workspace.agents ||= [];
+  workspace.rules ||= [];
+  workspace.activity ||= [];
+  workspace.rulesPaused=!!workspace.rulesPaused;
+  if(workspace.agents.length) currentAgentId=workspace.agents[0].id;
+  renderAll();
+}
+
+function log(message,type="info") {
+  workspace.activity.unshift({id:uid(),time:new Date().toISOString(),message,type});
+  workspace.activity=workspace.activity.slice(0,500);
+  saveWorkspace();
+  renderLog();
+}
+
+function saveKey() {
+  const key=el("apiKey").value.trim();
+  if(!key) return alert("Please paste your Gemini API key.");
+  sessionStorage.setItem(KEY_STORAGE,key);
+  log("Gemini API key saved for this browser session.");
+  alert("API key saved for this session.");
+}
+
+function getKey() {
+  return sessionStorage.getItem(KEY_STORAGE)||el("apiKey").value.trim();
+}
+
+function closeModal() {
+  el("modal").classList.add("hidden");
+}
+
+// ===== AGENT MANAGEMENT =====
+
+function newAgent() {
+  showAgentEditor({
+    id:uid(),
+    name:"New Agent",
+    systemPrompt:"You are a helpful AI assistant.",
+    grounding:false,
+    history:[]
+  },true);
+}
+
+function editAgent() {
+  const agent=activeAgent();
+  if(agent) showAgentEditor(agent,false);
+}
+
+function showAgentEditor(agent,isNew) {
+  el("modalContent").innerHTML=`
+    <h2>${isNew?"Create agent":"Edit agent"}</h2>
+    <label>Agent name</label>
+    <input id="editName" maxlength="70" value="${escapeAttr(agent.name)}">
+    <label>System prompt</label>
+    <textarea id="editPrompt" style="min-height:170px">${escapeHtml(agent.systemPrompt)}</textarea>
+    <label class="row" style="color:var(--text)">
+      <input id="editGrounding" type="checkbox" style="width:auto"
+        ${agent.grounding?"checked":""}>
+      Use Google Search grounding
+    </label>
+    <p class="muted">When enabled, Gemini can search Google and return grounding sources where supported by the selected model.</p>
+    <div class="actions" style="margin-top:18px">
+      <button class="primary" onclick="saveAgentEditor('${agent.id}',${isNew})">Save agent</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div>`;
+  el("modal").classList.remove("hidden");
+}
+
+function saveAgentEditor(id,isNew) {
+  const name=el("editName").value.trim();
+  const prompt=el("editPrompt").value.trim();
+  if(!name) return alert("Enter an agent name.");
+  if(!prompt) return alert("Enter a system prompt.");
+
+  if(workspace.agents.some(a=>a.id!==id && a.name.toLowerCase()===name.toLowerCase()))
+    return alert("An agent with that name already exists.");
+
+  if(isNew) {
+    workspace.agents.push({
+      id,name,systemPrompt:prompt,
+      grounding:el("editGrounding").checked,
+      history:[]
+    });
+    currentAgentId=id;
+    log(`Created agent: ${name}`);
+  } else {
+    const agent=workspace.agents.find(a=>a.id===id);
+    if(!agent) return;
+    agent.name=name;
+    agent.systemPrompt=prompt;
+    agent.grounding=el("editGrounding").checked;
+    log(`Updated agent: ${name}`);
+  }
+
+  saveWorkspace();
+  closeModal();
+  renderAll();
+}
+
+function deleteAgent() {
+  const agent=activeAgent();
+  if(!agent) return;
+  if(!confirm(`Delete "${agent.name}" and its conversation history?`)) return;
+
+  workspace.agents=workspace.agents.filter(a=>a.id!==agent.id);
+  workspace.rules=workspace.rules.filter(r=>
+    r.sourceId!==agent.id && r.targetId!==agent.id
+  );
+  currentAgentId=workspace.agents[0]?.id||null;
+  log(`Deleted agent: ${agent.name}`);
+  saveWorkspace();
+  renderAll();
+}
+
+function moveAgent(id,direction) {
+  const index=workspace.agents.findIndex(a=>a.id===id);
+  const target=index+direction;
+  if(index<0 || target<0 || target>=workspace.agents.length) return;
+
+  [workspace.agents[index],workspace.agents[target]]=
+  [workspace.agents[target],workspace.agents[index]];
+
+  saveWorkspace();
+  renderAgents();
+}
+
+function selectAgent(id) {
+  currentAgentId=id;
+  renderAll();
+}
+
+// ===== AGENT LIST RENDERING =====
+
+function renderAgents() {
+  el("agentList").innerHTML=workspace.agents.map((a,i)=>`
+    <div class="agent-item ${a.id===currentAgentId?"active":""}">
+      <div class="agent-name" style="flex:1" onclick="selectAgent('${a.id}')">
+        ${escapeHtml(a.name)}
+        <div><span class="pill">${a.history.length} messages</span>
+        ${a.grounding?'<span class="pill">Search</span>':""}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <button style="padding:0 5px" title="Move up"
+          onclick="moveAgent('${a.id}',-1)" ${i===0?"disabled":""}>↑</button>
+        <button style="padding:0 5px" title="Move down"
+          onclick="moveAgent('${a.id}',1)" ${i===workspace.agents.length-1?"disabled":""}>↓</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+// ===== SAFE MARKDOWN RENDERING =====
+
+// Escape HTML before formatting Markdown.
+// This intentionally supports a practical subset of Markdown.
+
+function escapeHtml(value) {
+  return String(value??"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+function escapeAttr(value) {
+  return escapeHtml(value).replace(/`/g,"&#96;");
+}
+
+function renderMarkdown(source) {
+  let text=escapeHtml(source);
+
+  // Fenced code blocks
+  const blocks=[];
+  text=text.replace(/```(\w*)\n?([\s\S]*?)```/g,(match,lang,code)=>{
+    const key=`%%CODE${blocks.length}%%`;
+    blocks.push(`<pre><code>${code}</code></pre>`);
+    return key;
+  });
+
+  // Inline code
+  text=text.replace(/`([^`\n]+)`/g,"<code>$1</code>");
+
+  // Links: allow only HTTP(S) destinations.
+  text=text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+  // Headings
+  text=text.replace(/^### (.+)$/gm,"<h4>$1</h4>");
+  text=text.replace(/^## (.+)$/gm,"<h3>$1</h3>");
+  text=text.replace(/^# (.+)$/gm,"<h2>$1</h2>");
+
+  // Formatting
+  text=text.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
+  text=text.replace(/\*(.+?)\*/g,"<em>$1</em>");
+  text=text.replace(/~~(.+?)~~/g,"<del>$1</del>");
+
+  // Blockquotes
+  text=text.replace(/^&gt; (.+)$/gm,"<blockquote>$1</blockquote>");
+
+  // Lists
+  text=text.replace(/^(?:- |\* )(.+)$/gm,"<li>$1</li>");
+  text=text.replace(/(<li>[\s\S]*?<\/li>)/g,"<ul>$1</ul>");
+  text=text.replace(/<\/ul>\s*<ul>/g,"");
+
+  // Paragraphs and line breaks
+  text=text.split(/\n{2,}/).map(part=>{
+    if(/^(<h[234]>|<pre>|<ul>|<blockquote>|%%CODE)/.test(part))
+      return part;
+    return `<p>${part.replace(/\n/g,"<br>")}</p>`;
+  }).join("");
+
+  blocks.forEach((html,i)=>{
+    text=text.replace(`%%CODE${i}%%`,html);
+  });
+
+  return text;
+}
+
+// ===== CONVERSATION HISTORY =====
+
+function renderChat() {
+  const agent=activeAgent();
+  const chat=el("chat");
+
+  if(!agent) {
+    chat.innerHTML='<p class="muted">Create an agent to begin exploring multi-agent AI.</p>';
+    el("currentAgentName").textContent="No agent selected";
+    el("agentInfo").textContent="";
+    return;
+  }
+
+  el("currentAgentName").textContent=agent.name;
+  el("agentInfo").textContent=
+    `System prompt: ${agent.systemPrompt.slice(0,120)}${agent.systemPrompt.length>120?"…":""}`;
+
+  chat.innerHTML=agent.history.map((m,i)=>`
+    <div class="message ${m.role==="user"?"user":"assistant"}">
+      <div class="row between">
+        <strong>${m.role==="user"?"You":"Gemini"}</strong>
+        <span class="pill">${m.forwarded?"Forwarded":m.role}</span>
+      </div>
+      <div class="message-body">${renderMarkdown(m.content)}</div>
+      ${m.sources?.length?`
+        <div class="section">
+          <strong>Sources</strong>
+          ${m.sources.map(s=>`
+            <div><a href="${escapeAttr(s.uri)}" target="_blank"
+              rel="noopener noreferrer">${escapeHtml(s.title||s.uri)}</a></div>
+          `).join("")}
+        </div>`:""}
+      ${m.role==="assistant"?`
+        <div class="actions" style="margin-top:10px">
+          <button onclick="openForward('${agent.id}',${i})">↗ Forward</button>
+        </div>`:""}
+    </div>
+  `).join("");
+
+  chat.scrollTop=chat.scrollHeight;
+}
+
+function renderLog() {
+  el("activityLog").innerHTML=workspace.activity.map(item=>`
+    <div class="log-entry">
+      <div class="log-time">${escapeHtml(new Date(item.time).toLocaleString())}</div>
+      ${escapeHtml(item.message)}
+    </div>
+  `).join("");
+}
+
+function renderAll() {
+  renderAgents();
+  renderChat();
+  renderLog();
+
+  el("rulesStatus").textContent=workspace.rulesPaused?
+    "Rules paused":"Rules active";
+  el("rulesStatus").style.color=workspace.rulesPaused?
+    "var(--yellow)":"var(--green)";
+  el("pauseRulesBtn").textContent=workspace.rulesPaused?
+    "Resume all rules":"Pause all rules";
+}
+
+// Initialize
+loadWorkspace();
+
+// ===== GEMINI API CONFIGURATION =====
+
+const GEMINI_MODEL = "gemini-4-hydrogen";
+
+async function callGemini(agent,message,options={}) {
+  const key=getKey();
+  if(!key) throw new Error("Please enter and save your Gemini API key.");
+
+  const history=options.stateless
+    ? [{role:"user",parts:[{text:message}]}]
+    : agent.history.map(m=>({
+        role:m.role==="assistant"?"model":"user",
+        parts:[{text:m.content}]
+      }));
+
+  const body={
+    systemInstruction:{
+      parts:[{text:agent.systemPrompt}]
+    },
+    contents:history,
+    generationConfig:{
+      maxOutputTokens:65536
+    }
+  };
+
+  if(agent.grounding) {
+    body.tools=[{google_search:{}}];
+  }
+
+  const endpoint=
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`;
+
+  const response=await fetch(endpoint,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(body)
+  });
+
+  const data=await response.json();
+
+  if(!response.ok) {
+    throw new Error(
+      data.error?.message||`Gemini API error: ${response.status}`
+    );
+  }
+
+  const candidate=data.candidates?.[0];
+
+  if(!candidate) {
+    throw new Error("Gemini returned no response. Check the API request and safety settings.");
+  }
+
+  const answer=(candidate.content?.parts||[])
+    .filter(p=>typeof p.text==="string")
+    .map(p=>p.text)
+    .join("\n");
+
+  if(!answer) throw new Error("Gemini returned an empty response.");
+
+  // Extract Google Search grounding citations.
+  const grounding=candidate.groundingMetadata;
+  const sources=[];
+
+  if(grounding?.groundingChunks) {
+    for(const chunk of grounding.groundingChunks) {
+      const web=chunk.web;
+      if(web?.uri) {
+        if(!sources.some(s=>s.uri===web.uri)) {
+          sources.push({
+            uri:web.uri,
+            title:web.title||web.uri
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    text:answer,
+    sources,
+    finishReason:candidate.finishReason||null,
+    usage:data.usageMetadata||null
+  };
+}
+
+// ===== MESSAGE SENDING =====
+
+async function sendMessage() {
+  const agent=activeAgent();
+  const input=el("userInput");
+  const message=input.value.trim();
+
+  if(!agent) return alert("Create or select an agent first.");
+  if(!message) return;
+  if(busy) return;
+
+  input.value="";
+  await deliverToAgent(agent.id,message,{
+    origin:"manual",
+    stateless:false
+  });
+}
+
+// ===== CENTRAL MESSAGE DELIVERY =====
+
+async function deliverToAgent(agentId,message,options={}) {
+  const agent=workspace.agents.find(a=>a.id===agentId);
+  if(!agent) {
+    log("Message delivery failed: target agent no longer exists.","error");
+    return null;
+  }
+
+  if(busy) {
+    log(`Message to ${agent.name} rejected: another request is running.`,"error");
+    return null;
+  }
+
+  busy=true;
+  currentAgentId=agentId;
+  renderAll();
+
+  const origin=options.origin||"manual";
+
+  const userMessage={
+    id:uid(),
+    role:"user",
+    content:message,
+    forwarded:origin!=="manual",
+    origin,
+    timestamp:new Date().toISOString()
+  };
+
+  // Keep the actual conversation history even when a request
+  // is stateless. Stateless only changes the context sent to Gemini.
+  agent.history.push(userMessage);
+  saveWorkspace();
+
+  log(`Sent message to ${agent.name} (${origin}).`);
+
+  el("sendBtn").disabled=true;
+  el("sendBtn").textContent="Thinking…";
+
+  const placeholder=document.createElement("div");
+  placeholder.className="message assistant";
+  placeholder.innerHTML="<span class='muted'>Gemini is thinking…</span>";
+  el("chat").appendChild(placeholder);
+  el("chat").scrollTop=el("chat").scrollHeight;
+
+  try {
+    const result=await callGemini(agent,message,{
+      stateless:!!options.stateless
+    });
+
+    const assistantMessage={
+      id:uid(),
+      role:"assistant",
+      content:result.text,
+      sources:result.sources,
+      forwarded:false,
+      timestamp:new Date().toISOString(),
+      origin
+    };
+
+    agent.history.push(assistantMessage);
+
+    placeholder.remove();
+    saveWorkspace();
+
+    log(`Agent ${agent.name} responded successfully.`);
+    if(result.sources.length) {
+      log(`${result.sources.length} Google Search source(s) returned by ${agent.name}.`);
+    }
+
+    renderAll();
+
+    // Rules and forwarding are added in subsequent parts.
+    if(typeof processRules==="function") {
+      await processRules(agent.id,assistantMessage);
+    }
+
+    return assistantMessage;
+
+  } catch(error) {
+    placeholder.remove();
+
+    log(`Gemini error for ${agent.name}: ${error.message}`,"error");
+
+    agent.history.push({
+      id:uid(),
+      role:"assistant",
+      content:`**API Error:** ${error.message}`,
+      sources:[],
+      timestamp:new Date().toISOString(),
+      error:true
+    });
+
+    saveWorkspace();
+    renderAll();
+    return null;
+
+  } finally {
+    busy=false;
+    el("sendBtn").disabled=false;
+    el("sendBtn").textContent="Send";
+  }
+}
+
+// ===== KEYBOARD SHORTCUT =====
+
+el("userInput").addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+// Restore the session API key into the input.
+if(sessionStorage.getItem(KEY_STORAGE)) {
+  el("apiKey").value=sessionStorage.getItem(KEY_STORAGE);
+}
+
+// ===== MANUAL MESSAGE FORWARDING =====
+
+function openForward(sourceId,messageIndex) {
+  const source=workspace.agents.find(a=>a.id===sourceId);
+  const message=source?.history[messageIndex];
+
+  if(!message || message.role!=="assistant") return;
+
+  if(!workspace.agents.length) return alert("No destination agents available.");
+
+  const choices=workspace.agents.map(a=>
+    `<option value="${a.id}">${escapeHtml(a.name)}</option>`
+  ).join("");
+
+  el("modalContent").innerHTML=`
+    <h2>Forward response</h2>
+    <p class="muted">From: ${escapeHtml(source.name)}</p>
+    <label>Destination agent</label>
+    <select id="forwardTarget">${choices}</select>
+    <label>Prefix (optional)</label>
+    <textarea id="forwardPrefix" placeholder="Additional instructions before the response..." rows="3"></textarea>
+    <label>Postfix (optional)</label>
+    <textarea id="forwardPostfix" placeholder="Additional instructions after the response..." rows="3"></textarea>
+    <div class="card" style="max-height:130px;overflow:auto">
+      ${escapeHtml(message.content.slice(0,500))}${message.content.length>500?"…":""}
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="executeForward('${sourceId}',${messageIndex})">Forward</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div>`;
+  el("modal").classList.remove("hidden");
+}
+
+async function executeForward(sourceId,messageIndex) {
+  const source=workspace.agents.find(a=>a.id===sourceId);
+  const message=source?.history[messageIndex];
+  if(!message) return;
+
+  const targetId=el("forwardTarget").value;
+  const prefix=el("forwardPrefix").value;
+  const postfix=el("forwardPostfix").value;
+
+  const content=[prefix,message.content,postfix]
+    .filter(Boolean).join("\n\n");
+
+  closeModal();
+
+  log(`Manually forwarded response from ${source.name}.`);
+  await deliverToAgent(targetId,content,{
+    origin:"manual-forward",
+    stateless:false
+  });
+}
+
+// ===== AUTOMATION RULES =====
+
+function toggleRules() {
+  workspace.rulesPaused=!workspace.rulesPaused;
+  saveWorkspace();
+
+  log(workspace.rulesPaused?
+    "All automation rules paused.":
+    "All automation rules resumed."
+  );
+
+  renderAll();
+}
+
+function manageRules() {
+  const rules=workspace.rules.map(r=>{
+    const source=workspace.agents.find(a=>a.id===r.sourceId);
+    const target=workspace.agents.find(a=>a.id===r.targetId);
+
+    return `
+      <div class="rule-item">
+        <div class="row between">
+          <strong>${escapeHtml(r.name)}</strong>
+          <span class="pill">${r.enabled?"Enabled":"Disabled"}</span>
+        </div>
+        <p class="muted">
+          ${escapeHtml(source?.name||"Missing source")}
+          → ${escapeHtml(target?.name||"Missing target")}
+        </p>
+        <p>${escapeHtml(r.trigger)}${r.matchText?
+          ": "+escapeHtml(r.matchText):""}</p>
+        <div class="actions">
+          <button onclick="editRule('${r.id}')">Edit</button>
+          <button class="danger" onclick="deleteRule('${r.id}')">Delete</button>
+        </div>
+      </div>`;
+  }).join("");
+
+  el("modalContent").innerHTML=`
+    <div class="row between">
+      <h2>Automation rules</h2>
+      <button onclick="newRule()">+ New rule</button>
+    </div>
+    <p class="muted">Rules run after their source agent responds.</p>
+    ${rules||'<p class="muted">No automation rules created yet.</p>'}
+    <div class="actions" style="margin-top:15px">
+      <button onclick="closeModal()">Close</button>
+    </div>`;
+  el("modal").classList.remove("hidden");
+}
+
+function newRule() {
+  if(workspace.agents.length<1)
+    return alert("Create at least one agent first.");
+
+  showRuleEditor({
+    id:uid(),
+    name:"New rule",
+    sourceId:workspace.agents[0].id,
+    targetId:workspace.agents[0].id,
+    trigger:"always",
+    matchText:"",
+    prefix:"",
+    postfix:"",
+    stateless:false,
+    enabled:true
+  },true);
+}
+
+function editRule(id) {
+  const rule=workspace.rules.find(r=>r.id===id);
+  if(rule) showRuleEditor(rule,false);
+}
+
+function showRuleEditor(rule,isNew) {
+  const options=workspace.agents.map(a=>
+    `<option value="${a.id}">${escapeHtml(a.name)}</option>`
+  ).join("");
+
+  el("modalContent").innerHTML=`
+    <h2>${isNew?"Create rule":"Edit rule"}</h2>
+    <label>Rule name</label>
+    <input id="ruleName" value="${escapeAttr(rule.name)}">
+
+    <label>Source agent</label>
+    <select id="ruleSource">${options}</select>
+
+    <label>Target agent</label>
+    <select id="ruleTarget">${options}</select>
+
+    <label>Trigger condition</label>
+    <select id="ruleTrigger" onchange="updateRuleFields()">
+      <option value="always">ALWAYS after response</option>
+      <option value="contains">Response contains text</option>
+      <option value="regex">Response matches regex</option>
+    </select>
+
+    <div id="ruleMatchArea">
+      <label>Matching text or regex</label>
+      <input id="ruleMatch" value="${escapeAttr(rule.matchText)}">
+    </div>
+
+    <label>Prefix (optional)</label>
+    <textarea id="rulePrefix" rows="2">${escapeHtml(rule.prefix)}</textarea>
+
+    <label>Postfix (optional)</label>
+    <textarea id="rulePostfix" rows="2">${escapeHtml(rule.postfix)}</textarea>
+
+    <label class="row" style="color:var(--text)">
+      <input id="ruleStateless" type="checkbox" style="width:auto"
+        ${rule.stateless?"checked":""}>
+      Stateless: target receives no previous history as context
+    </label>
+
+    <label class="row" style="color:var(--text)">
+      <input id="ruleEnabled" type="checkbox" style="width:auto"
+        ${rule.enabled?"checked":""}>
+      Rule enabled
+    </label>
+
+    <div class="actions" style="margin-top:15px">
+      <button class="primary" onclick="saveRule('${rule.id}',${isNew})">Save rule</button>
+      <button onclick="manageRules()">Cancel</button>
+    </div>`;
+
+  el("ruleSource").value=rule.sourceId;
+  el("ruleTarget").value=rule.targetId;
+  el("ruleTrigger").value=rule.trigger;
+
+  updateRuleFields();
+}
+
+function updateRuleFields() {
+  const trigger=el("ruleTrigger").value;
+  el("ruleMatchArea").classList.toggle("hidden",trigger==="always");
+  el("ruleMatch").placeholder=trigger==="regex"?
+    "Example: \\bapproved\\b":"Text to find in response";
+}
+
+function saveRule(id,isNew) {
+  const name=el("ruleName").value.trim();
+  const trigger=el("ruleTrigger").value;
+  const matchText=el("ruleMatch").value;
+
+  if(!name) return alert("Enter a rule name.");
+  if(trigger!=="always"&&!matchText)
+    return alert("Enter matching text or a regular expression.");
+
+  if(trigger==="regex") {
+    try { new RegExp(matchText); }
+    catch(e) { return alert("Invalid regular expression: "+e.message); }
+  }
+
+  const rule={
+    id,name,
+    sourceId:el("ruleSource").value,
+    targetId:el("ruleTarget").value,
+    trigger,
+    matchText,
+    prefix:el("rulePrefix").value,
+    postfix:el("rulePostfix").value,
+    stateless:el("ruleStateless").checked,
+    enabled:el("ruleEnabled").checked
+  };
+
+  if(isNew) workspace.rules.push(rule);
+  else {
+    const index=workspace.rules.findIndex(r=>r.id===id);
+    if(index<0) return;
+    workspace.rules[index]=rule;
+  }
+
+  saveWorkspace();
+  log(`${isNew?"Created":"Updated"} rule: ${name}`);
+  manageRules();
+}
+
+function deleteRule(id) {
+  const rule=workspace.rules.find(r=>r.id===id);
+  if(!rule || !confirm(`Delete rule "${rule.name}"?`)) return;
+
+  workspace.rules=workspace.rules.filter(r=>r.id!==id);
+  saveWorkspace();
+  log(`Deleted rule: ${rule.name}`);
+  manageRules();
+}
+
+// ===== AUTOMATIC RULE EXECUTION =====
+
+async function processRules(sourceId,message) {
+  if(workspace.rulesPaused) return;
+
+  const matching=workspace.rules.filter(rule=>
+    rule.enabled && rule.sourceId===sourceId
+  );
+
+  for(const rule of matching) {
+    // Recheck pause state and existence before each execution.
+    if(workspace.rulesPaused) break;
+
+    if(!workspace.rules.some(r=>r.id===rule.id && r.enabled)) continue;
+
+    let matches=false;
+
+    try {
+      if(rule.trigger==="always") {
+        matches=true;
+      } else if(rule.trigger==="contains") {
+        matches=message.content.includes(rule.matchText);
+      } else if(rule.trigger==="regex") {
+        matches=new RegExp(rule.matchText).test(message.content);
+      }
+    } catch(error) {
+      log(`Rule "${rule.name}" failed: ${error.message}`,"error");
+      continue;
+    }
+
+    if(!matches) continue;
+
+    const target=workspace.agents.find(a=>a.id===rule.targetId);
+    if(!target) continue;
+
+    const forwarded=[
+      rule.prefix,
+      message.content,
+      rule.postfix
+    ].filter(Boolean).join("\n\n");
+
+    log(`Rule "${rule.name}" fired: forwarding to ${target.name}.`);
+
+    // Prevent an automation chain from colliding with another
+    // in-flight Gemini request.
+    await deliverToAgent(target.id,forwarded,{
+      origin:"automation",
+      stateless:rule.stateless,
+      ruleId:rule.id
+    });
+  }
+}
+
+// ===== MULTI-AGENT SUMMARY =====
+
+async function summarize() {
+  if(busy) return alert("Wait for the current Gemini request to finish.");
+
+  if(!workspace.agents.length)
+    return alert("There are no agents to summarize.");
+
+  const depths=["Brief","Standard","Deep"];
+
+  el("modalContent").innerHTML=`
+    <h2>Workspace summary</h2>
+    <p class="muted">Summarize the conversations across all agents.</p>
+    <label>Summary depth: <strong id="depthLabel">Standard</strong></label>
+    <input id="depthSlider" type="range" min="0" max="2" step="1" value="1"
+      oninput="el('depthLabel').textContent=['Brief','Standard','Deep'][this.value]">
+    <div class="actions" style="margin-top:18px">
+      <button class="primary" onclick="runSummary()">Generate summary</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div>`;
+
+  el("modal").classList.remove("hidden");
+}
+
+async function runSummary() {
+  const depth=Number(el("depthSlider").value);
+  const depthNames=["Brief","Standard","Deep"];
+
+  const instructions=[
+    "Write a concise summary in approximately 150 words.",
+    "Write a structured summary in approximately 500 words.",
+    "Write a comprehensive analysis covering important details, decisions, disagreements, unresolved questions, agent contributions, conclusions and future directions. Be thorough."
+  ];
+
+  const transcript=workspace.agents.map(agent=>{
+    return `AGENT: ${agent.name}
+SYSTEM PROMPT: ${agent.systemPrompt}
+CONVERSATION:
+${agent.history.map(m=>
+  `${m.role.toUpperCase()}: ${m.content}`
+).join("\n\n")}`;
+  }).join("\n\n====================\n\n");
+
+  const prompt=`You are analyzing a multi-agent AI workspace.
+
+Produce a ${depthNames[depth].toLowerCase()} summary.
+
+${instructions[depth]}
+
+Identify which agent contributed each important insight.
+Distinguish established conclusions from suggestions.
+Mention important disagreements and unresolved questions.
+
+WORKSPACE TRANSCRIPT:
+
+${transcript}`;
+
+  const temporaryAgent={
+    name:"Workspace Summarizer",
+    systemPrompt:"You are an expert analyst of multi-agent AI conversations. Be accurate and objective.",
+    grounding:false,
+    history:[]
+  };
+
+  closeModal();
+  busy=true;
+
+  log(`Generating ${depthNames[depth].toLowerCase()} workspace summary.`);
+
+  try {
+    const result=await callGemini(temporaryAgent,prompt,{
+      stateless:true
+    });
+
+    showSummaryResult(result.text,depthNames[depth]);
+    log("Workspace summary generated successfully.");
+
+  } catch(error) {
+    log("Summary failed: "+error.message,"error");
+    alert("Summary failed: "+error.message);
+  } finally {
+    busy=false;
+  }
+}
+
+function showSummaryResult(content,depth) {
+  el("modalContent").innerHTML=`
+    <div class="row between">
+      <h2>Workspace summary</h2>
+      <span class="pill">${depth}</span>
+    </div>
+    <div class="message-body" style="max-height:60vh;overflow:auto">
+      ${renderMarkdown(content)}
+    </div>
+    <div class="actions" style="margin-top:18px">
+      <button onclick="copySummary()">Copy summary</button>
+      <button onclick="closeModal()">Close</button>
+    </div>`;
+
+  window.latestSummary=content;
+  el("modal").classList.remove("hidden");
+}
+
+function copySummary() {
+  if(window.latestSummary)
+    navigator.clipboard.writeText(window.latestSummary);
+}
+
+// ===== WORKSPACE EXPORT =====
+
+function exportWorkspace() {
+  const data={
+    ...workspace,
+    exportedAt:new Date().toISOString(),
+    format:"agent-explorer-workspace"
+  };
+
+  const blob=new Blob(
+    [JSON.stringify(data,null,2)],
+    {type:"application/json"}
+  );
+
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+
+  link.href=url;
+  link.download=`agent-workspace-${new Date().toISOString().slice(0,10)}.json`;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+
+  log("Workspace exported as JSON.");
+}
+
+// ===== WORKSPACE IMPORT =====
+
+function importWorkspace(event) {
+  const file=event.target.files?.[0];
+  if(!file) return;
+
+  const reader=new FileReader();
+
+  reader.onload=()=>{
+    try {
+      const data=JSON.parse(reader.result);
+
+      if(!data || data.format!=="agent-explorer-workspace")
+        throw new Error("This is not an Agent Explorer workspace file.");
+
+      if(!Array.isArray(data.agents)||!Array.isArray(data.rules))
+        throw new Error("Missing agents or rules.");
+
+      // Basic structural validation.
+      const ids=new Set();
+
+      for(const agent of data.agents) {
+        if(!agent.id || !agent.name ||
+           !Array.isArray(agent.history))
+          throw new Error("Invalid agent data.");
+
+        if(ids.has(agent.id))
+          throw new Error("Duplicate agent ID.");
+
+        ids.add(agent.id);
+
+        agent.systemPrompt=String(agent.systemPrompt||"");
+        agent.grounding=!!agent.grounding;
+      }
+
+      for(const rule of data.rules) {
+        if(!rule.id || !ids.has(rule.sourceId) ||
+           !ids.has(rule.targetId))
+          throw new Error("Invalid rule or missing agent reference.");
+
+        if(!["always","contains","regex"].includes(rule.trigger))
+          throw new Error("Invalid rule trigger.");
+
+        if(rule.trigger==="regex")
+          new RegExp(rule.matchText);
+      }
+
+      if(!confirm(
+        "Import this workspace? Your current workspace will be replaced. All automation rules will be paused."
+      )) return;
+
+      workspace={
+        version:1,
+        agents:data.agents,
+        rules:data.rules,
+        rulesPaused:true,
+        activity:Array.isArray(data.activity)?data.activity:[]
+      };
+
+      currentAgentId=workspace.agents[0]?.id||null;
+
+      log("Workspace imported. Automation rules automatically paused.");
+
+      saveWorkspace();
+      renderAll();
+
+      alert("Workspace imported successfully. Rules are paused.");
+
+    } catch(error) {
+      alert("Import failed: "+error.message);
+    } finally {
+      event.target.value="";
+    }
+  };
+
+  reader.onerror=()=>{
+    alert("Could not read the selected file.");
+    event.target.value="";
+  };
+
+  reader.readAsText(file);
+}
+
+// ===== CLEAR ALL CONVERSATIONS =====
+
+function clearAllMessages() {
+  if(!workspace.agents.length)
+    return alert("There are no agents.");
+
+  if(!confirm(
+    "Delete ALL messages from ALL agents? Agents and automation rules will remain."
+  )) return;
+
+  for(const agent of workspace.agents) {
+    agent.history=[];
+  }
+
+  log("Cleared conversation histories for all agents.");
+
+  saveWorkspace();
+  renderAll();
+}
+
+// ===== FINAL INTEGRATION FIXES =====
+
+// Automation chain depth protection.
+const MAX_AUTOMATION_DEPTH = 8;
+
+// ===== REPLACEMENT MESSAGE DELIVERY =====
+
+async function deliverToAgent(agentId,message,options={}) {
+  const agent=workspace.agents.find(a=>a.id===agentId);
+  if(!agent) {
+    log("Delivery failed: destination agent not found.","error");
+    return null;
+  }
+
+  if(busy) {
+    log("Delivery blocked: another request is running.","error");
+    return null;
+  }
+
+  const depth=options.depth||0;
+
+  busy=true;
+  currentAgentId=agentId;
+  renderAll();
+
+  const origin=options.origin||"manual";
+
+  agent.history.push({
+    id:uid(),
+    role:"user",
+    content:message,
+    forwarded:origin!=="manual",
+    origin,
+    timestamp:new Date().toISOString()
+  });
+
+  saveWorkspace();
+  renderAll();
+
+  log(`Sending message to ${agent.name}.`);
+
+  el("sendBtn").disabled=true;
+  el("sendBtn").textContent="Thinking…";
+
+  const placeholder=document.createElement("div");
+  placeholder.className="message assistant";
+  placeholder.textContent="Gemini is thinking…";
+  el("chat").appendChild(placeholder);
+  el("chat").scrollTop=el("chat").scrollHeight;
+
+  try {
+    const result=await callGemini(agent,message,{
+      stateless:!!options.stateless
+    });
+
+    const response={
+      id:uid(),
+      role:"assistant",
+      content:result.text,
+      sources:result.sources,
+      forwarded:false,
+      timestamp:new Date().toISOString(),
+      origin
+    };
+
+    agent.history.push(response);
+
+    placeholder.remove();
+    saveWorkspace();
+    renderAll();
+
+    log(`Agent ${agent.name} responded successfully.`);
+
+    if(result.sources.length) {
+      log(`Retrieved ${result.sources.length} grounding citations.`);
+    }
+
+    // Release the request lock before processing automation.
+    // This allows subsequent agents to receive their own requests.
+    busy=false;
+
+    if(depth<MAX_AUTOMATION_DEPTH &&
+       typeof processRules==="function") {
+      await processRules(agent.id,response,depth);
+    } else if(depth>=MAX_AUTOMATION_DEPTH) {
+      log("Maximum automation depth reached. Chain stopped.","error");
+    }
+
+    return response;
+
+  } catch(error) {
+    placeholder.remove();
+
+    log(`Request failed for ${agent.name}: ${error.message}`,"error");
+
+    agent.history.push({
+      id:uid(),
+      role:"assistant",
+      content:`**API Error:** ${error.message}`,
+      sources:[],
+      error:true,
+      timestamp:new Date().toISOString()
+    });
+
+    saveWorkspace();
+    renderAll();
+    return null;
+
+  } finally {
+    busy=false;
+    el("sendBtn").disabled=false;
+    el("sendBtn").textContent="Send";
+  }
+}
+
+// ===== REPLACEMENT AUTOMATION ENGINE =====
+
+async function processRules(sourceId,message,depth=0) {
+  if(workspace.rulesPaused) return;
+
+  if(depth>=MAX_AUTOMATION_DEPTH) {
+    log("Automation chain stopped at maximum depth.","error");
+    return;
+  }
+
+  const matching=workspace.rules.filter(r=>
+    r.enabled && r.sourceId===sourceId
+  );
+
+  for(const rule of matching) {
+    if(workspace.rulesPaused) break;
+
+    if(!workspace.rules.some(r=>r.id===rule.id && r.enabled))
+      continue;
+
+    let matches=false;
+
+    try {
+      switch(rule.trigger) {
+        case "always":
+          matches=true;
+          break;
+
+        case "contains":
+          matches=message.content.includes(rule.matchText);
+          break;
+
+        case "regex":
+          matches=new RegExp(rule.matchText).test(message.content);
+          break;
+      }
+    } catch(error) {
+      log(`Invalid rule ${rule.name}: ${error.message}`,"error");
+      continue;
+    }
+
+    if(!matches) continue;
+
+    const target=workspace.agents.find(a=>a.id===rule.targetId);
+    if(!target) {
+      log(`Rule ${rule.name}: target agent missing.`,"error");
+      continue;
+    }
+
+    const forwarded=[
+      rule.prefix,
+      message.content,
+      rule.postfix
+    ].filter(Boolean).join("\n\n");
+
+    log(`Rule "${rule.name}" triggered: ${target.name}.`);
+
+    // Execute sequentially, allowing each response to trigger
+    // its own downstream automation rules.
+    await deliverToAgent(target.id,forwarded,{
+      origin:"automation",
+      stateless:rule.stateless,
+      depth:depth+1
+    });
+  }
+}
+
+// ===== IMPROVED IMPORT VALIDATION =====
+
+function validateWorkspace(data) {
+  if(!data || data.format!=="agent-explorer-workspace")
+    throw new Error("Invalid workspace format.");
+
+  if(!Array.isArray(data.agents) ||
+     !Array.isArray(data.rules))
+    throw new Error("Agents and rules must be arrays.");
+
+  if(data.agents.length>100)
+    throw new Error("Workspace contains too many agents.");
+
+  if(data.rules.length>500)
+    throw new Error("Workspace contains too many rules.");
+
+  const ids=new Set();
+
+  for(const agent of data.agents) {
+    if(typeof agent.id!=="string" ||
+       typeof agent.name!=="string" ||
+       !Array.isArray(agent.history))
+      throw new Error("Invalid agent structure.");
+
+    if(ids.has(agent.id))
+      throw new Error("Duplicate agent identifier.");
+
+    ids.add(agent.id);
+
+    for(const msg of agent.history) {
+      if(!["user","assistant"].includes(msg.role) ||
+         typeof msg.content!=="string")
+        throw new Error("Invalid conversation message.");
+    }
+  }
+
+  for(const rule of data.rules) {
+    if(!ids.has(rule.sourceId) ||
+       !ids.has(rule.targetId))
+      throw new Error("Rule references a missing agent.");
+
+    if(!["always","contains","regex"].includes(rule.trigger))
+      throw new Error("Unknown rule trigger.");
+
+    if(rule.trigger==="regex")
+      new RegExp(rule.matchText);
+  }
+
+  return true;
+}
+
+// ===== IMPROVED CLEAR FUNCTION =====
+
+function clearAllMessages() {
+  if(!workspace.agents.length) return;
+
+  if(busy)
+    return alert("Wait until the current request finishes.");
+
+  const confirmed=confirm(
+    "Permanently clear every conversation history? This cannot be undone."
+  );
+
+  if(!confirmed) return;
+
+  workspace.agents.forEach(agent=>{
+    agent.history=[];
+  });
+
+  workspace.activity=[];
+
+  log("All agent conversation histories cleared.");
+  saveWorkspace();
+  renderAll();
+}
+
+// ===== INITIALIZATION CHECKS =====
+
+function initializeExplorer() {
+  if(!workspace.agents.length) {
+    log("Welcome to Agent Explorer. Create your first agent to begin.");
+  }
+
+  if(!getKey()) {
+    log("Gemini API key not configured.");
+  }
+
+  renderAll();
+}
+
+initializeExplorer();
+
+</script>
+</body>
+</html>

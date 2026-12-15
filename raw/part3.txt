@@ -1,0 +1,221 @@
+// ===== GEMINI API CONFIGURATION =====
+
+const GEMINI_MODEL = "gemini-2.5-flash";
+
+async function callGemini(agent,message,options={}) {
+  const key=getKey();
+  if(!key) throw new Error("Please enter and save your Gemini API key.");
+
+  const history=options.stateless
+    ? [{role:"user",parts:[{text:message}]}]
+    : agent.history.map(m=>({
+        role:m.role==="assistant"?"model":"user",
+        parts:[{text:m.content}]
+      }));
+
+  const body={
+    systemInstruction:{
+      parts:[{text:agent.systemPrompt}]
+    },
+    contents:history,
+    generationConfig:{
+      temperature:0.7,
+      maxOutputTokens:8192
+    }
+  };
+
+  if(agent.grounding) {
+    body.tools=[{google_search:{}}];
+  }
+
+  const endpoint=
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`;
+
+  const response=await fetch(endpoint,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(body)
+  });
+
+  const data=await response.json();
+
+  if(!response.ok) {
+    throw new Error(
+      data.error?.message||`Gemini API error: ${response.status}`
+    );
+  }
+
+  const candidate=data.candidates?.[0];
+
+  if(!candidate) {
+    throw new Error("Gemini returned no response. Check the API request and safety settings.");
+  }
+
+  const answer=(candidate.content?.parts||[])
+    .filter(p=>typeof p.text==="string")
+    .map(p=>p.text)
+    .join("\n");
+
+  if(!answer) throw new Error("Gemini returned an empty response.");
+
+  // Extract Google Search grounding citations.
+  const grounding=candidate.groundingMetadata;
+  const sources=[];
+
+  if(grounding?.groundingChunks) {
+    for(const chunk of grounding.groundingChunks) {
+      const web=chunk.web;
+      if(web?.uri) {
+        if(!sources.some(s=>s.uri===web.uri)) {
+          sources.push({
+            uri:web.uri,
+            title:web.title||web.uri
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    text:answer,
+    sources,
+    finishReason:candidate.finishReason||null,
+    usage:data.usageMetadata||null
+  };
+}
+
+// ===== MESSAGE SENDING =====
+
+async function sendMessage() {
+  const agent=activeAgent();
+  const input=el("userInput");
+  const message=input.value.trim();
+
+  if(!agent) return alert("Create or select an agent first.");
+  if(!message) return;
+  if(busy) return;
+
+  input.value="";
+  await deliverToAgent(agent.id,message,{
+    origin:"manual",
+    stateless:false
+  });
+}
+
+// ===== CENTRAL MESSAGE DELIVERY =====
+
+async function deliverToAgent(agentId,message,options={}) {
+  const agent=workspace.agents.find(a=>a.id===agentId);
+  if(!agent) {
+    log("Message delivery failed: target agent no longer exists.","error");
+    return null;
+  }
+
+  if(busy) {
+    log(`Message to ${agent.name} rejected: another request is running.`,"error");
+    return null;
+  }
+
+  busy=true;
+  currentAgentId=agentId;
+  renderAll();
+
+  const origin=options.origin||"manual";
+
+  const userMessage={
+    id:uid(),
+    role:"user",
+    content:message,
+    forwarded:origin!=="manual",
+    origin,
+    timestamp:new Date().toISOString()
+  };
+
+  // Keep the actual conversation history even when a request
+  // is stateless. Stateless only changes the context sent to Gemini.
+  agent.history.push(userMessage);
+  saveWorkspace();
+
+  log(`Sent message to ${agent.name} (${origin}).`);
+
+  el("sendBtn").disabled=true;
+  el("sendBtn").textContent="Thinking…";
+
+  const placeholder=document.createElement("div");
+  placeholder.className="message assistant";
+  placeholder.innerHTML="<span class='muted'>Gemini is thinking…</span>";
+  el("chat").appendChild(placeholder);
+  el("chat").scrollTop=el("chat").scrollHeight;
+
+  try {
+    const result=await callGemini(agent,message,{
+      stateless:!!options.stateless
+    });
+
+    const assistantMessage={
+      id:uid(),
+      role:"assistant",
+      content:result.text,
+      sources:result.sources,
+      forwarded:false,
+      timestamp:new Date().toISOString(),
+      origin
+    };
+
+    agent.history.push(assistantMessage);
+
+    placeholder.remove();
+    saveWorkspace();
+
+    log(`Agent ${agent.name} responded successfully.`);
+    if(result.sources.length) {
+      log(`${result.sources.length} Google Search source(s) returned by ${agent.name}.`);
+    }
+
+    renderAll();
+
+    // Rules and forwarding are added in subsequent parts.
+    if(typeof processRules==="function") {
+      await processRules(agent.id,assistantMessage);
+    }
+
+    return assistantMessage;
+
+  } catch(error) {
+    placeholder.remove();
+
+    log(`Gemini error for ${agent.name}: ${error.message}`,"error");
+
+    agent.history.push({
+      id:uid(),
+      role:"assistant",
+      content:`**API Error:** ${error.message}`,
+      sources:[],
+      timestamp:new Date().toISOString(),
+      error:true
+    });
+
+    saveWorkspace();
+    renderAll();
+    return null;
+
+  } finally {
+    busy=false;
+    el("sendBtn").disabled=false;
+    el("sendBtn").textContent="Send";
+  }
+}
+
+// ===== KEYBOARD SHORTCUT =====
+
+el("userInput").addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+// Restore the session API key into the input.
+if(sessionStorage.getItem(KEY_STORAGE)) {
+  el("apiKey").value=sessionStorage.getItem(KEY_STORAGE);
+}

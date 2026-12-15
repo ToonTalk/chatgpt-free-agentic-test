@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Explorer</title>
+<style>
+:root {
+  --bg:#10131b; --panel:#191e29; --panel2:#202737;
+  --border:#30394b; --text:#e8edf7; --muted:#929db0;
+  --accent:#8b9cf7; --green:#65d6a0; --red:#f07885;
+  --yellow:#e9c779; --radius:12px;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.55 system-ui,-apple-system,sans-serif;
+}
+button,input,textarea,select {font:inherit}
+button {
+  background:var(--panel2);color:var(--text);
+  border:1px solid var(--border);border-radius:8px;
+  padding:8px 12px;cursor:pointer;
+}
+button:hover {border-color:var(--accent);color:var(--accent)}
+button.primary {background:var(--accent);color:#10131b;border:0;font-weight:700}
+button.danger {color:var(--red)}
+button:disabled {opacity:.4;cursor:not-allowed}
+input,textarea,select {
+  width:100%;background:var(--bg);color:var(--text);
+  border:1px solid var(--border);border-radius:8px;
+  padding:9px;outline:none;
+}
+input:focus,textarea:focus,select:focus {border-color:var(--accent)}
+textarea {resize:vertical;min-height:90px}
+label {display:block;color:var(--muted);margin:10px 0 5px}
+small,.muted {color:var(--muted)}
+header {
+  padding:14px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;flex-wrap:wrap;background:var(--panel);
+}
+h1 {font-size:19px;margin:0}
+h2 {font-size:16px;margin:0 0 12px}
+h3 {font-size:14px;margin:0}
+.brand {display:flex;align-items:center;gap:10px}
+.logo {font-size:24px}
+.toolbar,.actions {display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.workspace {
+  display:grid;grid-template-columns:245px minmax(0,1fr) 270px;
+  min-height:calc(100vh - 65px);
+}
+.sidebar,.rightbar {padding:15px;background:var(--panel)}
+.sidebar {border-right:1px solid var(--border)}
+.rightbar {border-left:1px solid var(--border)}
+.center {padding:20px;min-width:0;display:flex;flex-direction:column}
+.section {margin-bottom:18px}
+.agent-list {display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.agent-item {
+  padding:10px;border-radius:8px;border:1px solid transparent;
+  cursor:pointer;display:flex;justify-content:space-between;gap:5px;
+}
+.agent-item:hover {background:var(--panel2)}
+.agent-item.active {background:var(--panel2);border-color:var(--accent)}
+.agent-name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card {
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:var(--radius);padding:14px;margin-bottom:12px;
+}
+.chat {
+  flex:1;min-height:300px;max-height:65vh;overflow-y:auto;
+  display:flex;flex-direction:column;gap:13px;padding:5px;
+}
+.message {
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:12px;padding:13px;max-width:95%;
+}
+.message.user {align-self:flex-end;background:#222c43}
+.message.assistant {align-self:flex-start}
+.message pre {overflow-x:auto;background:var(--bg);padding:10px;border-radius:8px}
+.message code {color:var(--green)}
+.message a {color:var(--accent)}
+.message blockquote {border-left:3px solid var(--accent);padding-left:12px;color:var(--muted)}
+.message img {max-width:100%}
+.message p:first-child {margin-top:0}
+.message p:last-child {margin-bottom:0}
+.composer {display:flex;gap:8px;margin-top:12px;align-items:flex-end}
+.composer textarea {min-height:65px;max-height:180px}
+.log {font-size:12px;max-height:45vh;overflow:auto}
+.log-entry {padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.log-time {color:var(--muted);font-size:10px}
+.pill {font-size:11px;padding:2px 7px;border-radius:20px;background:var(--panel2);color:var(--muted)}
+.row {display:flex;align-items:center;gap:8px}
+.between {justify-content:space-between}
+.hidden {display:none!important}
+.rule-item {padding:9px;border-bottom:1px solid var(--border)}
+.status {color:var(--green)}
+#modal {
+  position:fixed;inset:0;background:#0009;z-index:10;
+  display:flex;align-items:center;justify-content:center;padding:15px;
+}
+.modal-box {
+  width:min(550px,100%);max-height:90vh;overflow:auto;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:14px;padding:20px;
+}
+@media(max-width:950px) {
+  .workspace {grid-template-columns:200px minmax(0,1fr)}
+  .rightbar {grid-column:1/-1;border:0;border-top:1px solid var(--border)}
+}
+@media(max-width:600px) {
+  .workspace {display:flex;flex-direction:column}
+  .sidebar,.rightbar {border:0;border-bottom:1px solid var(--border)}
+  .center {padding:12px}
+  .chat {max-height:55vh}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">◈</span><h1>Agent Explorer</h1><span class="pill">Gemini powered</span></div>
+  <div class="toolbar">
+    <input id="apiKey" type="password" placeholder="Paste Gemini API key" style="width:190px">
+    <button onclick="saveKey()">Save key</button>
+    <button onclick="summarize()">Summary</button>
+    <button onclick="exportWorkspace()">Export</button>
+    <button onclick="document.getElementById('importFile').click()">Import</button>
+    <input id="importFile" type="file" accept=".json,application/json" class="hidden" onchange="importWorkspace(event)">
+  </div>
+</header>
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="row between"><h2>Agents</h2><button onclick="newAgent()">+ New</button></div>
+    <div id="agentList" class="agent-list"></div>
+    <div class="section" style="margin-top:20px">
+      <button class="danger" style="width:100%" onclick="clearAllMessages()">Clear all messages</button>
+    </div>
+    <div class="card">
+      <h3>Automation</h3>
+      <p id="rulesStatus" class="status">Rules active</p>
+      <button id="pauseRulesBtn" style="width:100%" onclick="toggleRules()">Pause all rules</button>
+      <button style="width:100%;margin-top:7px" onclick="manageRules()">Manage rules</button>
+    </div>
+  </aside>
+  <main class="center">
+    <div id="agentHeader" class="row between">
+      <h2 id="currentAgentName">No agent selected</h2>
+      <div class="actions">
+        <button onclick="editAgent()">Edit</button>
+        <button class="danger" onclick="deleteAgent()">Delete</button>
+      </div>
+    </div>
+    <div id="agentInfo" class="muted section"></div>
+    <div id="chat" class="chat"></div>
+    <div class="composer">
+      <textarea id="userInput" placeholder="Message this agent..."></textarea>
+      <button class="primary" id="sendBtn" onclick="sendMessage()">Send</button>
+    </div>
+  </main>
+  <aside class="rightbar">
+    <h2>Activity log</h2>
+    <div class="log" id="activityLog"></div>
+  </aside>
+</div>
+<div id="modal" class="hidden" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box" id="modalContent"></div>
+</div>
+<script>
+"use strict";
+
+// ===== WORKSPACE DATA MODEL =====
+const STORAGE_KEY = "agent-explorer-workspace-v1";
+const KEY_STORAGE = "agent-explorer-gemini-key";
+
+let workspace = {
+  version:1,
+  agents:[],
+  rules:[],
+  rulesPaused:false,
+  activity:[]
+};
+let currentAgentId = null;
+let busy = false;
+let summaryDepth = 1;
+
+const uid = () => crypto.randomUUID();
+const el = id => document.getElementById(id);
+const activeAgent = () => workspace.agents.find(a=>a.id===currentAgentId);
+const now = () => new Date().toLocaleTimeString();
+
+function saveWorkspace() {
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));
+}
+
+function loadWorkspace() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if(saved && saved.version===1) workspace=saved;
+  } catch(e) { console.error("Workspace load failed",e); }
+  workspace.agents ||= [];
+  workspace.rules ||= [];
+  workspace.activity ||= [];
+  workspace.rulesPaused=!!workspace.rulesPaused;
+  if(workspace.agents.length) currentAgentId=workspace.agents[0].id;
+  renderAll();
+}
+
+function log(message,type="info") {
+  workspace.activity.unshift({id:uid(),time:new Date().toISOString(),message,type});
+  workspace.activity=workspace.activity.slice(0,500);
+  saveWorkspace();
+  renderLog();
+}
+
+function saveKey() {
+  const key=el("apiKey").value.trim();
+  if(!key) return alert("Please paste your Gemini API key.");
+  sessionStorage.setItem(KEY_STORAGE,key);
+  log("Gemini API key saved for this browser session.");
+  alert("API key saved for this session.");
+}
+
+function getKey() {
+  return sessionStorage.getItem(KEY_STORAGE)||el("apiKey").value.trim();
+}
+
+function closeModal() {
+  el("modal").classList.add("hidden");
+}
