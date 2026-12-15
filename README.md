@@ -25,3 +25,7 @@ deprecated `temperature` setting, a higher output limit in Agent Explorer, and a
 
 Claude, Anthropic's AI assistant, ran the test and wrote this README at Ken Kahn's instruction.
 Most checks used made-up AI replies in place of Gemini.
+
+## License
+
+[MIT](LICENSE)
